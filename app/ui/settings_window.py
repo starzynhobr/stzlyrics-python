@@ -26,7 +26,16 @@ from PySide6.QtWidgets import (
 
 from app.config import AppConfig
 from app.i18n import normalize_ui_language, tr_settings_ui
-from app.layout_presets import ContextAnimationStyle, LayoutPreset, normalize_context_animation_style, normalize_layout_preset
+from app.layout_presets import (
+    KINETIC_BACKGROUND_ORDER,
+    PRESET_ORDER,
+    TERMINAL_THEME_ORDER,
+    ContextAnimationStyle,
+    LayoutPreset,
+    normalize_context_animation_style,
+    normalize_layout_preset,
+    normalize_terminal_theme,
+)
 from app.ui.color_utils import normalize_rgba_hex, parse_rgba_hex, qcolor_from_rgba_hex, rgba_hex_from_qcolor
 from app.ui.app_icon import load_app_icon
 
@@ -101,6 +110,12 @@ class SettingsValues:
     language: str
     layout_preset: str
     context_animation_style: str
+    terminal_theme: str
+    kinetic_scale: int
+    kinetic_background: str
+    kinetic_accent: str
+    kinetic_accent_from_cover: bool
+    word_offset_seconds: float
     start_with_windows: bool
     always_on_top: bool
     click_through: bool
@@ -115,8 +130,8 @@ class SettingsWindow(QDialog):
         super().__init__(parent)
         self.setWindowIcon(load_app_icon())
         self.setModal(False)
-        self.resize(620, 440)
-        self.setMinimumSize(550, 400)
+        self.resize(640, 540)
+        self.setMinimumSize(560, 520)
         self._preset_font_color_drafts: dict[str, str] = {}
         self._loaded_preset_font_colors: dict[str, str] = {}
         self._loaded_default_font_color = "#FFFFFFFF"
@@ -150,6 +165,19 @@ class SettingsWindow(QDialog):
         self.language_combo.addItems(SUPPORTED_LANGUAGES)
         self.layout_preset_combo = _NoWheelComboBox()
         self.context_anim_style_combo = _NoWheelComboBox()
+        self.terminal_theme_combo = _NoWheelComboBox()
+        self.kinetic_scale_spin = _NoWheelSpinBox()
+        self.kinetic_scale_spin.setRange(40, 250)
+        self.kinetic_scale_spin.setSingleStep(10)
+        self.kinetic_scale_spin.setSuffix(" %")
+        self.kinetic_background_combo = _NoWheelComboBox()
+        self.kinetic_cover_check = QCheckBox()
+        self.kinetic_accent_edit = QLineEdit()
+        self.kinetic_accent_pick_button = QPushButton()
+        self.word_offset_spin = _NoWheelDoubleSpinBox()
+        self.word_offset_spin.setRange(-5.0, 5.0)
+        self.word_offset_spin.setDecimals(2)
+        self.word_offset_spin.setSingleStep(0.05)
 
         self.always_on_top_check = QCheckBox()
         self.start_with_windows_check = QCheckBox()
@@ -164,13 +192,18 @@ class SettingsWindow(QDialog):
         self._label_language = QLabel("")
         self._label_mode_preset = QLabel("")
         self._label_context_animation = QLabel("")
+        self._label_terminal_theme = QLabel("")
+        self._label_kinetic_scale = QLabel("")
+        self._label_kinetic_background = QLabel("")
+        self._label_kinetic_accent = QLabel("")
+        self._label_word_offset = QLabel("")
         self._blank_label_1 = QLabel("")
         self._blank_label_2 = QLabel("")
         self._blank_label_3 = QLabel("")
         self._blank_label_4 = QLabel("")
         self._blank_label_5 = QLabel("")
 
-        font_color_row = self._build_color_row(self.font_color_edit, self.font_color_pick_button)
+        self._font_color_row = font_color_row = self._build_color_row(self.font_color_edit, self.font_color_pick_button)
         shadow_color_row = self._build_color_row(self.shadow_color_edit, self.shadow_color_pick_button)
 
         self.tabs = QTabWidget(self)
@@ -192,10 +225,17 @@ class SettingsWindow(QDialog):
         self.appearance_form.addRow(self._label_shadow_color_rgba, shadow_color_row)
         self.mode_form.addRow(self._label_mode_preset, self.layout_preset_combo)
         self.mode_form.addRow(self._label_context_animation, self.context_anim_style_combo)
+        self.mode_form.addRow(self._label_terminal_theme, self.terminal_theme_combo)
+        self._kinetic_accent_row = self._build_color_row(self.kinetic_accent_edit, self.kinetic_accent_pick_button)
+        self.mode_form.addRow(self._label_kinetic_scale, self.kinetic_scale_spin)
+        self.mode_form.addRow(self._label_kinetic_background, self.kinetic_background_combo)
+        self.mode_form.addRow(QLabel(""), self.kinetic_cover_check)
+        self.mode_form.addRow(self._label_kinetic_accent, self._kinetic_accent_row)
         self.mode_form.addRow(self._blank_label_4, self.always_on_top_check)
         self.mode_form.addRow(self._blank_label_2, self.click_through_check)
         self.mode_form.addRow(self._blank_label_3, self.snap_check)
         self.general_form.addRow(self._label_offset_seconds, self.offset_spin)
+        self.general_form.addRow(self._label_word_offset, self.word_offset_spin)
         self.general_form.addRow(self._label_language, self.language_combo)
         self.general_form.addRow(self._blank_label_5, self.start_with_windows_check)
         self.tabs.addTab(self.appearance_tab, "")
@@ -210,8 +250,9 @@ class SettingsWindow(QDialog):
             self.font_color_pick_button, self.shadow_color_pick_button,
             self.shadow_enabled_check, self.always_on_top_check, self.start_with_windows_check,
             self.click_through_check, self.snap_check, self.language_combo,
-            self.layout_preset_combo, self.context_anim_style_combo,
-            self.font_size_spin, self.offset_spin,
+            self.layout_preset_combo, self.context_anim_style_combo, self.terminal_theme_combo,
+            self.font_size_spin, self.offset_spin, self.word_offset_spin, self.kinetic_scale_spin,
+            self.kinetic_background_combo, self.kinetic_accent_pick_button, self.kinetic_cover_check,
             self.save_button, self.cancel_button, self.clear_cache_button,
         ):
             widget.setCursor(Qt.PointingHandCursor)
@@ -259,6 +300,7 @@ class SettingsWindow(QDialog):
             QDoubleSpinBox::up-arrow, QDoubleSpinBox::down-arrow {
                 image: none; width: 0px; height: 0px;
             }
+            QLineEdit:disabled, QPushButton:disabled, QCheckBox:disabled { color: #64748b; }
             QPushButton { background: #334155; color: #f8fafc; border: 1px solid #475569;
                           border-radius: 6px; min-height: 32px; padding: 2px 14px; }
             QPushButton:hover { background: #475569; }
@@ -271,19 +313,22 @@ class SettingsWindow(QDialog):
         self.clear_cache_button.clicked.connect(self._confirm_clear_cache)
         self.font_color_pick_button.clicked.connect(lambda: self._pick_color_into(self.font_color_edit))
         self.shadow_color_pick_button.clicked.connect(lambda: self._pick_color_into(self.shadow_color_edit))
+        self.kinetic_accent_pick_button.clicked.connect(lambda: self._pick_color_into(self.kinetic_accent_edit))
+        self.kinetic_accent_edit.textChanged.connect(self._clear_validation)
         self.font_color_edit.textChanged.connect(self._clear_validation)
         self.shadow_color_edit.textChanged.connect(self._clear_validation)
         self.language_combo.currentTextChanged.connect(lambda *_: self._apply_localized_texts())
         self.layout_preset_combo.currentIndexChanged.connect(self._on_layout_preset_changed)
-        for field in (self.font_family_edit, self.font_color_edit, self.shadow_color_edit):
+        for field in (self.font_family_edit, self.font_color_edit, self.shadow_color_edit, self.kinetic_accent_edit):
             field.textChanged.connect(self._mark_dirty)
-        for field in (self.font_size_spin, self.offset_spin):
+        for field in (self.font_size_spin, self.offset_spin, self.word_offset_spin, self.kinetic_scale_spin):
             field.valueChanged.connect(self._mark_dirty)
-        for field in (self.language_combo, self.layout_preset_combo, self.context_anim_style_combo):
+        for field in (self.language_combo, self.layout_preset_combo, self.context_anim_style_combo,
+                      self.terminal_theme_combo, self.kinetic_background_combo):
             field.currentIndexChanged.connect(self._mark_dirty)
         for field in (
             self.shadow_enabled_check, self.always_on_top_check, self.start_with_windows_check,
-            self.click_through_check, self.snap_check,
+            self.click_through_check, self.snap_check, self.kinetic_cover_check,
         ):
             field.toggled.connect(self._mark_dirty)
 
@@ -355,7 +400,7 @@ class SettingsWindow(QDialog):
         self._stash_current_preset_font_color()
         self._stash_current_preset_always_on_top()
         self._apply_font_color_for_selected_preset()
-        self._sync_context_animation_visibility()
+        self._sync_preset_option_visibility()
 
     def _refresh_layout_preset_combo_items(self) -> None:
         current_value = str(self.layout_preset_combo.currentData() or LayoutPreset.DETAILED.value)
@@ -363,9 +408,8 @@ class SettingsWindow(QDialog):
         try:
             self.layout_preset_combo.blockSignals(True)
             self.layout_preset_combo.clear()
-            self.layout_preset_combo.addItem(self._tr("preset_minimal"), LayoutPreset.MINIMAL.value)
-            self.layout_preset_combo.addItem(self._tr("preset_detailed"), LayoutPreset.DETAILED.value)
-            self.layout_preset_combo.addItem(self._tr("preset_context_2_2"), LayoutPreset.CONTEXT_2_2.value)
+            for preset in PRESET_ORDER:
+                self.layout_preset_combo.addItem(self._tr(f"preset_{preset}"), preset)
             idx = self.layout_preset_combo.findData(current_value)
             self.layout_preset_combo.setCurrentIndex(max(0, idx))
             self.layout_preset_combo.blockSignals(False)
@@ -384,10 +428,44 @@ class SettingsWindow(QDialog):
         self.context_anim_style_combo.setCurrentIndex(max(0, idx))
         self.context_anim_style_combo.blockSignals(False)
 
-    def _sync_context_animation_visibility(self) -> None:
-        is_context_preset = self._current_preset_value() == LayoutPreset.CONTEXT_2_2.value
-        self._label_context_animation.setVisible(is_context_preset)
-        self.context_anim_style_combo.setVisible(is_context_preset)
+    def _refresh_terminal_theme_combo_items(self) -> None:
+        current_value = normalize_terminal_theme(self.terminal_theme_combo.currentData())
+        self.terminal_theme_combo.blockSignals(True)
+        self.terminal_theme_combo.clear()
+        for theme in TERMINAL_THEME_ORDER:
+            self.terminal_theme_combo.addItem(self._tr(f"terminal_theme_{theme}"), theme)
+        self.terminal_theme_combo.setCurrentIndex(self.terminal_theme_combo.findData(current_value))
+        self.terminal_theme_combo.blockSignals(False)
+
+    def _refresh_kinetic_background_combo_items(self) -> None:
+        current_value = self.kinetic_background_combo.currentData() or KINETIC_BACKGROUND_ORDER[0]
+        self.kinetic_background_combo.blockSignals(True)
+        self.kinetic_background_combo.clear()
+        for background in KINETIC_BACKGROUND_ORDER:
+            self.kinetic_background_combo.addItem(self._tr(f"kinetic_background_{background}"), background)
+        self.kinetic_background_combo.setCurrentIndex(self.kinetic_background_combo.findData(current_value))
+        self.kinetic_background_combo.blockSignals(False)
+
+    def _sync_preset_option_visibility(self) -> None:
+        preset = self._current_preset_value()
+        is_terminal = preset == LayoutPreset.TERMINAL.value
+        self.mode_form.setRowVisible(self.terminal_theme_combo, is_terminal)
+        is_kinetic = preset == LayoutPreset.KINETIC.value
+        for field in (self.kinetic_scale_spin, self.kinetic_background_combo, self.kinetic_cover_check,
+                      self._kinetic_accent_row):
+            self.mode_form.setRowVisible(field, is_kinetic)
+        # Terminal brings its own typeface and palette; only the size applies.
+        for widget in (self.font_family_edit, self._font_color_row, self.shadow_enabled_check,
+                       self.shadow_color_edit, self.shadow_color_pick_button):
+            widget.setEnabled(not is_terminal)
+            widget.setToolTip(self._tr("terminal_appearance_note") if is_terminal else "")
+        if is_kinetic:
+            self.font_family_edit.setEnabled(False)
+            self.font_family_edit.setToolTip(self._tr("kinetic_appearance_note"))
+        self.font_size_spin.setEnabled(not is_kinetic)
+        self.font_size_spin.setToolTip(self._tr("kinetic_appearance_note") if is_kinetic else "")
+        is_context_preset = preset == LayoutPreset.CONTEXT_2_2.value
+        self.mode_form.setRowVisible(self.context_anim_style_combo, is_context_preset)
 
     def _apply_localized_texts(self) -> None:
         self.setWindowTitle(self._tr("window_title"))
@@ -405,6 +483,16 @@ class SettingsWindow(QDialog):
         self._label_language.setText(self._tr("label_language"))
         self._label_mode_preset.setText(self._tr("label_mode_preset"))
         self._label_context_animation.setText(self._tr("label_context_animation"))
+        self._label_terminal_theme.setText(self._tr("label_terminal_theme"))
+        self._label_kinetic_scale.setText(self._tr("label_kinetic_scale"))
+        self._label_kinetic_background.setText(self._tr("label_kinetic_background"))
+        self._label_kinetic_accent.setText(self._tr("label_kinetic_accent"))
+        self._label_word_offset.setText(self._tr("label_word_offset"))
+        self._label_word_offset.setToolTip(self._tr("word_offset_tooltip"))
+        self.word_offset_spin.setToolTip(self._tr("word_offset_tooltip"))
+        self.kinetic_cover_check.setText(self._tr("kinetic_accent_from_cover"))
+        self.kinetic_cover_check.setToolTip(self._tr("kinetic_cover_tooltip"))
+        self.kinetic_accent_pick_button.setText(self._tr("pick_color"))
         self.font_color_pick_button.setText(self._tr("pick_color"))
         self.shadow_color_pick_button.setText(self._tr("pick_color"))
         self.shadow_enabled_check.setText(self._tr("shadow_enabled"))
@@ -417,7 +505,9 @@ class SettingsWindow(QDialog):
         self.cancel_button.setText(self._tr("close"))
         self._refresh_layout_preset_combo_items()
         self._refresh_context_anim_style_combo_items()
-        self._sync_context_animation_visibility()
+        self._refresh_terminal_theme_combo_items()
+        self._refresh_kinetic_background_combo_items()
+        self._sync_preset_option_visibility()
 
     def _clear_validation(self) -> None:
         self.validation_label.setText("")
@@ -472,9 +562,7 @@ class SettingsWindow(QDialog):
         self._preset_font_color_drafts = dict(self._loaded_preset_font_colors)
         self._loaded_default_always_on_top = bool(getattr(config.overlay, "always_on_top", True))
         self._loaded_preset_always_on_top = {
-            normalize_layout_preset(str(k)): bool(v)
-            for k, v in getattr(config.overlay, "always_on_top_by_preset", {}).items()
-            if isinstance(k, str)
+            preset: config.get_preset_always_on_top(preset) for preset in PRESET_ORDER
         }
         self._preset_always_on_top_drafts = dict(self._loaded_preset_always_on_top)
         self.font_family_edit.setText(str(config.font.family))
@@ -483,6 +571,10 @@ class SettingsWindow(QDialog):
         self.shadow_enabled_check.setChecked(bool(config.font.shadow.enabled))
         self.shadow_color_edit.setText(normalize_rgba_hex(str(config.font.shadow.color), "#000000FF"))
         self.offset_spin.setValue(float(config.lyrics.offset_seconds))
+        self.word_offset_spin.setValue(float(config.lyrics.word_offset_seconds))
+        self.kinetic_scale_spin.setValue(int(config.overlay.kinetic_scale))
+        self.kinetic_cover_check.setChecked(bool(config.overlay.kinetic_accent_from_cover))
+        self.kinetic_accent_edit.setText(normalize_rgba_hex(str(config.overlay.kinetic_accent), "#4CC9D8FF"))
         language = str(getattr(config.lyrics, "language", "PT-BR")).upper()
         idx = self.language_combo.findText(language)
         if idx < 0:
@@ -502,7 +594,13 @@ class SettingsWindow(QDialog):
         anim_style = normalize_context_animation_style(getattr(config.overlay, "context_animation_style", "slide"))
         anim_idx = self.context_anim_style_combo.findData(anim_style)
         self.context_anim_style_combo.setCurrentIndex(max(0, anim_idx))
-        self._sync_context_animation_visibility()
+        self.kinetic_background_combo.setCurrentIndex(
+            max(0, self.kinetic_background_combo.findData(config.overlay.kinetic_background))
+        )
+        self.terminal_theme_combo.setCurrentIndex(
+            self.terminal_theme_combo.findData(normalize_terminal_theme(config.overlay.terminal_theme))
+        )
+        self._sync_preset_option_visibility()
         self.start_with_windows_check.setChecked(bool(getattr(config.overlay, "start_with_windows", False)))
         self.click_through_check.setChecked(bool(config.overlay.click_through))
         self.snap_check.setChecked(bool(config.overlay.snap_to_taskbar))
@@ -518,6 +616,11 @@ class SettingsWindow(QDialog):
         shadow_color = self._parse_color(shadow_color_raw)
         if font_color is None:
             self.validation_label.setText(self._tr("invalid_text_color"))
+            self.validation_label.show()
+            return
+        accent = self._parse_color(self.kinetic_accent_edit.text().strip() or "#4CC9D8FF")
+        if accent is None:
+            self.validation_label.setText(self._tr("invalid_accent_color"))
             self.validation_label.show()
             return
         if shadow_color is None:
@@ -537,6 +640,12 @@ class SettingsWindow(QDialog):
             context_animation_style=normalize_context_animation_style(
                 str(self.context_anim_style_combo.currentData() or ContextAnimationStyle.SLIDE.value)
             ),
+            terminal_theme=normalize_terminal_theme(self.terminal_theme_combo.currentData()),
+            kinetic_scale=int(self.kinetic_scale_spin.value()),
+            kinetic_background=str(self.kinetic_background_combo.currentData() or KINETIC_BACKGROUND_ORDER[0]),
+            kinetic_accent=self._color_to_hex_rgba(accent),
+            kinetic_accent_from_cover=bool(self.kinetic_cover_check.isChecked()),
+            word_offset_seconds=float(self.word_offset_spin.value()),
             start_with_windows=bool(self.start_with_windows_check.isChecked()),
             always_on_top=bool(self.always_on_top_check.isChecked()),
             click_through=bool(self.click_through_check.isChecked()),

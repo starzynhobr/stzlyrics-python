@@ -15,9 +15,14 @@ It uses GSMTC (Windows Global System Media Transport Controls) to read the curre
 - Tray icon controls (show/hide, toggles, reload, cache folder, exit)
 - GSMTC polling (Spotify prioritized when applicable)
 - LRC parsing + incremental lyric synchronization
+- Word-by-word timing when LRCLib provides it (`lyricsfile`), used by Karaoke and Kinetic
 - Local smoothing clock to reduce GSMTC jitter impact on UI/lyrics
 - Local LRU lyrics cache with persistent `index.json`
 - `Context (2+2)` preset (previous/current/next lyric lines)
+- Animated scenes:
+  - `Karaoke`: the current line fills as it is sung, with the next line below and a count-in during instrumental gaps
+  - `Kinetic`: lyric-video typography; every line is a new poster and each word enters when it is sung. Transparent or on a dark stage, with an accent color taken from the album cover
+  - `Terminal`: retro menu panel with clock, date, track and lyric list (`Daylight` or `Night` theme)
 - Configurable context transition animation (`Slide`, `Slide + Fade`, `Fade`, `None`)
 - Per-preset preferences for:
   - position
@@ -70,7 +75,7 @@ pip install -e .
 On Windows, double-click `start.bat` to launch with the project's local `.venv`.
 The launcher creates the environment and installs dependencies when it is absent.
 
-The welcome screen previews the three overlay styles and explains how to get started.
+The welcome screen previews every overlay style and explains how to get started.
 Choose **Get started** to save your style and complete the introduction. Until then,
 it appears at startup. You can reopen it anytime from **Welcome...** in the tray menu.
 
@@ -111,13 +116,16 @@ Main configuration areas:
 - `overlay.snap_to_taskbar`
 - `overlay.layout_preset`
 - `overlay.context_animation_style`
+- `overlay.terminal_theme` (`daylight` or `night`)
+- `overlay.kinetic_scale`, `overlay.kinetic_background` (`none` or `stage`), `overlay.kinetic_accent`, `overlay.kinetic_accent_from_cover`
+- `lyrics.word_offset_seconds` (used instead of `offset_seconds` when Karaoke or Kinetic has word timing)
 - `overlay.start_with_windows`
 - `overlay.always_on_top_by_preset`
 - `overlay.positions` (saved automatically per monitor/DPI/preset)
 
 ## Tray (Quick Actions)
 
-- Switch directly between Minimal, Detailed, and Context (2+2) from the Mode / Preset submenu
+- Switch directly between all modes from the Mode / Preset submenu
 - Show/Hide overlay
 - Toggle click-through
 - Toggle snap
@@ -137,6 +145,7 @@ pytest
 ## Notes / Limitations
 
 - Correct line-by-line sync depends on lyric availability for the current track, especially synced LRC lyrics.
+- Songs without word timing on LRCLib fall back to an estimate based on each line's length, so Karaoke and Kinetic can drift from the vocals there.
 - Not every song has lyrics available, and not every available lyric is synced (LRC).
 - When only unsynced lyrics are available (or none are found), the overlay falls back to a friendly message.
 - GSMTC session selection (and timeline quality) may vary depending on the media player.
@@ -147,6 +156,10 @@ pytest
 You can run this project from source during development, but the intended end-user distribution is a Windows `.exe` build (e.g. PyInstaller) and an installer package (e.g. Inno Setup).
 
 For a Windows build, install `pip install -e ".[build]"` in `.venv`, install Inno Setup 7, and run `powershell -ExecutionPolicy Bypass -File build-windows.ps1`. The build embeds `app/assets/logo.ico` as the executable icon and runtime tray/window icon; the Inno script uses the same icon for Setup. Use `-SkipInstaller` to build only the application. The build limits `PATH` while running PyInstaller so unrelated ICU DLLs cannot enter the Qt bundle.
+
+## Bundled fonts
+
+Anton, Archivo Black, Barlow Condensed and Instrument Serif are included under the SIL Open Font License 1.1; the license texts are in `app/assets/fonts`.
 
 ## ⚖️ Licensing (Dual Licensing)
 

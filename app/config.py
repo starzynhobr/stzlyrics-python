@@ -6,7 +6,12 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from app.layout_presets import normalize_context_animation_style, normalize_layout_preset
+from app.layout_presets import (
+    KINETIC_BACKGROUND_ORDER,
+    normalize_context_animation_style,
+    normalize_layout_preset,
+    normalize_terminal_theme,
+)
 
 APP_NAME = "STZLyricsOverlay"
 
@@ -74,6 +79,11 @@ class OverlayConfig:
     always_on_top: bool = True
     always_on_top_by_preset: dict[str, bool] = field(default_factory=dict)
     context_animation_style: str = "slide"
+    terminal_theme: str = "daylight"
+    kinetic_scale: int = 100
+    kinetic_background: str = "none"
+    kinetic_accent: str = "#4CC9D8"
+    kinetic_accent_from_cover: bool = True
     start_with_windows: bool = False
     layout_preset: str = "detailed"
     positions: dict[str, dict[str, int]] = field(default_factory=dict)
@@ -83,6 +93,7 @@ class OverlayConfig:
 @dataclass
 class LyricsConfig:
     offset_seconds: float = 0.10
+    word_offset_seconds: float = 0.0
     update_interval_ms: int = 300
     fallback_unsynced_text: str = "Sem letra sincronizada"
     language: str = "PT-BR"
@@ -151,6 +162,13 @@ class AppConfig:
         config.overlay.context_animation_style = normalize_context_animation_style(
             getattr(config.overlay, "context_animation_style", "slide")
         )
+        try:
+            config.overlay.kinetic_scale = max(40, min(250, int(config.overlay.kinetic_scale)))
+        except (TypeError, ValueError):
+            config.overlay.kinetic_scale = 100
+        if config.overlay.kinetic_background not in KINETIC_BACKGROUND_ORDER:
+            config.overlay.kinetic_background = KINETIC_BACKGROUND_ORDER[0]
+        config.overlay.terminal_theme = normalize_terminal_theme(config.overlay.terminal_theme)
         return config
 
     def to_dict(self) -> dict[str, Any]:
@@ -175,6 +193,9 @@ class AppConfig:
         raw = self.overlay.always_on_top_by_preset.get(preset)
         if isinstance(raw, bool):
             return raw
+        if preset in ("kinetic", "terminal"):
+            # Large scenes: they sit among the other windows unless asked otherwise.
+            return False
         return bool(self.overlay.always_on_top)
 
     def set_preset_always_on_top(self, layout_preset: str | None, enabled: bool) -> None:

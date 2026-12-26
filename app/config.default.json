@@ -23,10 +23,16 @@
     "snap_threshold": 20,
     "always_on_top": true,
     "layout_preset": "detailed",
+    "terminal_theme": "daylight",
+    "kinetic_scale": 100,
+    "kinetic_background": "none",
+    "kinetic_accent": "#4CC9D8",
+    "kinetic_accent_from_cover": true,
     "positions": {}
   },
   "lyrics": {
     "offset_seconds": 0.1,
+    "word_offset_seconds": 0.0,
     "update_interval_ms": 300,
     "fallback_unsynced_text": "Sem letra sincronizada",
     "language": "PT-BR"

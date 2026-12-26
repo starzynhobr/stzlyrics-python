@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 
 TIMESTAMP_RE = re.compile(r"\[(\d{1,2}:\d{2}(?:\.\d{1,3})?)\]")
+WORD_TIMESTAMP_RE = re.compile(r"<(\d{1,3}:\d{2}(?:\.\d{1,3})?)>")
 METADATA_RE = re.compile(r"^\[(ar|ti|al|by|offset):", re.IGNORECASE)
 SEEK_BACKWARD_THRESHOLD_SECONDS = 1.0
 LINE_SWITCH_LEAD_IN_SECONDS = 0.08
@@ -20,6 +21,8 @@ logger = logging.getLogger("stzlyrics_overlay.sync")
 class LyricLine:
     time_seconds: float
     text: str
+    words: tuple[tuple[float, str], ...] = ()  # (start, word) when the source is word-synced
+    end_seconds: float | None = None
 
 
 @dataclass(slots=True)
@@ -45,6 +48,29 @@ def parse_timestamp(timestamp: str) -> float:
     return (minutes * 60.0) + seconds
 
 
+def parse_words(text: str) -> tuple[str, tuple[tuple[float, str], ...], float | None]:
+    """Read enhanced LRC word tags: plain text, (start, word) pairs and the end time."""
+    parts = WORD_TIMESTAMP_RE.split(text)
+    if len(parts) < 3:
+        return text.strip(), (), None
+    words: list[tuple[float, str]] = []
+    end: float | None = None
+    glue = False
+    for stamp, piece in zip(parts[1::2], parts[2::2]):
+        start = parse_timestamp(stamp)
+        word = piece.strip()
+        if not word:
+            end = start
+            continue
+        # Syllables ("un" + "invited ") are one word; unspaced scripts stay split.
+        if glue and words and ord(word[0]) < 0x2E80 and ord(words[-1][1][-1]) < 0x2E80 and not piece[0].isspace():
+            words[-1] = (words[-1][0], words[-1][1] + word)
+        else:
+            words.append((start, word))
+        glue = not piece[-1].isspace()
+    return " ".join("".join(parts[:1] + parts[2::2]).split()), tuple(words), end
+
+
 def parse_lrc(text: str) -> ParsedLyrics:
     if not text:
         return ParsedLyrics(is_synced=False, plain_text="")
@@ -66,9 +92,11 @@ def parse_lrc(text: str) -> ParsedLyrics:
             plain_accumulator.append(stripped)
             continue
 
-        lyric_text = TIMESTAMP_RE.sub("", line).strip()
+        lyric_text, words, end = parse_words(TIMESTAMP_RE.sub("", line))
+        if len(timestamps) > 1:
+            words, end = (), None  # word times belong to a single occurrence
         for ts in timestamps:
-            parsed_lines.append(LyricLine(time_seconds=parse_timestamp(ts), text=lyric_text))
+            parsed_lines.append(LyricLine(time_seconds=parse_timestamp(ts), text=lyric_text, words=words, end_seconds=end))
 
     if parsed_lines:
         parsed_lines.sort(key=lambda item: item.time_seconds)
@@ -152,6 +180,26 @@ class LyricsSynchronizer:
         if self._current_index >= total:
             return total - 1
         return self._current_index
+
+    def current_span(self) -> tuple[float, float] | None:
+        """Start and end time of the current line; the last line has no known end."""
+        index = self.current_index()
+        if index < 0:
+            return None
+        start = self._times[index]
+        known_end = self._lines[index].end_seconds
+        if known_end is not None and known_end > start:
+            return start, known_end
+        # Several lines may share a timestamp; the line ends at the next later one.
+        end = next((value for value in self._times[index + 1:] if value > start), start + 8.0)
+        return start, end
+
+    def current_words(self) -> tuple[tuple[float, str], ...]:
+        index = self.current_index()
+        return self._lines[index].words if index >= 0 else ()
+
+    def has_words(self) -> bool:
+        return any(line.words for line in self._lines)
 
     def context_window(self, before: int, after: int) -> tuple[list[str], int, int]:
         if not self._lines:

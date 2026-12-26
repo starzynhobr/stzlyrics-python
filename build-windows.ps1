@@ -26,6 +26,8 @@ try {
             --name STZLyricsOverlay `
             --icon 'app\assets\logo.ico' `
             --add-data 'app\assets\logo.ico;app\assets' `
+            --add-data 'app\assets\fonts;app\assets\fonts' `
+            --hidden-import yaml `
             app\main.py
         if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou: $LASTEXITCODE" }
     } finally {

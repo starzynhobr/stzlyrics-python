@@ -13,8 +13,13 @@ from typing import Any, Callable
 import requests
 from requests.adapters import HTTPAdapter
 
+from app.services.lyricsfile import lyricsfile_to_lrc
+
 
 logger = logging.getLogger("stzlyrics_overlay.lrclib")
+
+# Releases of the same recording differ by a few seconds of silence.
+SAME_RECORDING_SECONDS = 4.0
 
 OUTCOME_SUCCESS_SYNCED = "SUCCESS_SYNCED"
 OUTCOME_SUCCESS_NO_SYNCED = "SUCCESS_NO_SYNCED"
@@ -81,6 +86,7 @@ class LrclibClient:
         artist: str,
         title: str,
         *,
+        duration_seconds: float = 0.0,
         progress_callback: Callable[[str, int, int, str | None], None] | None = None,
         cancel_event: Event | None = None,
     ) -> LrclibResult:
@@ -147,7 +153,7 @@ class LrclibClient:
                         error_code="invalid_payload",
                         outcome=OUTCOME_FAIL_PERMANENT,
                     )
-                result = self._select_best(payload, artist, title)
+                result = self._select_best(payload, artist, title, duration_seconds)
                 result.attempts = attempt_number
                 logger.info(
                     "LRCLib search done outcome=%s found=%s synced=%s attempts=%s elapsed_ms=%s",
@@ -246,7 +252,9 @@ class LrclibClient:
             return "request_error", "Falha temporária ao buscar letra", True
         return "unexpected_error", "Erro inesperado ao buscar letra", False
 
-    def _select_best(self, items: list[Any], artist: str, title: str) -> LrclibResult:
+    def _select_best(
+        self, items: list[Any], artist: str, title: str, duration_seconds: float = 0.0
+    ) -> LrclibResult:
         logger.info("LRCLib items received count=%s artist=%r title=%r", len(items), artist, title)
         if not items:
             return LrclibResult(found=False, message="Letra não encontrada", outcome=OUTCOME_FAIL_PERMANENT)
@@ -254,8 +262,16 @@ class LrclibClient:
         expected_artist = normalize_for_match(artist)
         expected_title = normalize_for_match(title)
 
-        best_synced: tuple[int, dict[str, Any]] | None = None
-        best_plain: tuple[int, dict[str, Any]] | None = None
+        best_synced: tuple[tuple, dict[str, Any]] | None = None
+        best_plain: tuple[tuple, dict[str, Any]] | None = None
+
+        def rank(raw: dict[str, Any], score: int) -> tuple:
+            """Name match first, then the same recording, then word timing."""
+            try:
+                difference = abs(float(raw.get("duration") or 0.0) - duration_seconds) if duration_seconds > 0 else 0.0
+            except (TypeError, ValueError):
+                difference = 999.0
+            return score, difference <= SAME_RECORDING_SECONDS, bool(raw.get("hasWordSync")), -difference
 
         for raw in items:
             if not isinstance(raw, dict):
@@ -272,11 +288,13 @@ class LrclibClient:
             plain = raw.get("plainLyrics")
 
             if isinstance(synced, str) and synced.strip():
-                if best_synced is None or score > best_synced[0]:
-                    best_synced = (score, raw)
+                key = rank(raw, score)
+                if best_synced is None or key > best_synced[0]:
+                    best_synced = (key, raw)
             if isinstance(plain, str) and plain.strip():
-                if best_plain is None or score > best_plain[0]:
-                    best_plain = (score, raw)
+                key = rank(raw, score)
+                if best_plain is None or key > best_plain[0]:
+                    best_plain = (key, raw)
 
         chosen = best_synced[1] if best_synced else (best_plain[1] if best_plain else None)
         if chosen is None:
@@ -307,6 +325,9 @@ class LrclibClient:
                 bool(isinstance(plain_lyrics, str) and plain_lyrics.strip()),
                 len(synced_lyrics),
             )
+            lyricsfile = chosen.get("lyricsfile")
+            if chosen.get("hasWordSync") and isinstance(lyricsfile, str):
+                synced_lyrics = lyricsfile_to_lrc(lyricsfile) or synced_lyrics
             return LrclibResult(
                 found=True,
                 lyrics_text=synced_lyrics,

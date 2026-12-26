@@ -22,6 +22,15 @@ def build_track_cache_key(artist: str, title: str) -> str:
     return f"{_normalize_key_part(artist)} - {_normalize_key_part(title)}"
 
 
+def build_word_cache_key(artist: str, title: str) -> str:
+    """Key for lyrics fetched since word timing exists.
+
+    Older releases share this cache folder and cannot read word tags, so these
+    entries never replace theirs.
+    """
+    return f"words | {build_track_cache_key(artist, title)}"
+
+
 @dataclass(slots=True)
 class CacheEntry:
     key: str

@@ -5,14 +5,16 @@ import math
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QBoxLayout, QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabel,
+    QBoxLayout, QButtonGroup, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
     QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from app.config import AppConfig
 from app.i18n import normalize_ui_language, tr_settings_ui
-from app.layout_presets import build_layout_render_model, normalize_layout_preset
+from app.layout_presets import PRESET_ORDER, build_layout_render_model, normalize_layout_preset
 from app.ui.app_icon import load_app_icon
+from app.ui.scene_state import BASE_FONT_PX, SceneState
+from app.ui.scenes import paint_scene, scene_size
 from app.ui.settings_window import _set_dark_windows_title_bar
 
 
@@ -107,6 +109,9 @@ def welcome_text(language: str, key: str) -> str:
     return texts[key]
 
 
+LINE_TICKS = 72
+
+
 class DesktopPreview(QWidget):
     """Illustrative desktop with original demo text; no live media or network access."""
 
@@ -119,7 +124,7 @@ class DesktopPreview(QWidget):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setAccessibleName(welcome_text(language, "preview"))
         self.timer = QTimer(self)
-        self.timer.setInterval(80)
+        self.timer.setInterval(40)
         self.timer.timeout.connect(self._advance)
 
     def set_preset(self, preset: str) -> None:
@@ -175,8 +180,11 @@ class DesktopPreview(QWidget):
             if portuguese else
             ("Let the busy day drift away", "The city finds another tone", "Every step becomes a rhythm", "The music carries us along", "A little closer to our home")
         )
-        current = (self._tick // 36) % len(lines)
+        current = (self._tick // LINE_TICKS) % len(lines)
         center_y = (h - 65) / 2 - 12 if model.context_before else h * 0.58
+        if model.scene:
+            self._paint_scene(p, model, lines, current)
+            return
         if model.show_header:
             text(QRectF(16, center_y - 38, w - 32, 22), "STZ Sessions  /  Demo", 12, "#b1c7ca")
         if model.context_before:
@@ -193,9 +201,37 @@ class DesktopPreview(QWidget):
         p.setPen(QPen(QColor("#8ea4ab"), 2))
         p.drawLine(w - 43, h - 17, w - 39, h - 21)
         p.drawLine(w - 39, h - 21, w - 35, h - 17)
-        progress = (self._tick % 180) / 180
+        progress = (self._tick % (LINE_TICKS * 5)) / (LINE_TICKS * 5)
         p.fillRect(QRectF(18, h - 49, w - 36, 2), QColor("#375157"))
         p.fillRect(QRectF(18, h - 49, (w - 36) * progress, 2), QColor("#ffae57"))
+
+
+    def _paint_scene(self, p: QPainter, model, lines: tuple[str, ...], current: int) -> None:
+        tick_seconds = self.timer.interval() / 1000
+        line_seconds = LINE_TICKS * tick_seconds
+        age = (self._tick % LINE_TICKS) * tick_seconds
+        window = range(-model.context_before, model.context_after + 1)
+        state = SceneState(
+            lines=[lines[(current + offset) % len(lines)] for offset in window],
+            slot=model.context_before,
+            previous_text=lines[current - 1],
+            step=1 if self._tick >= LINE_TICKS else 0,
+            line_age=age,
+            index=self._tick // LINE_TICKS,
+            position=current * line_seconds + age,
+            duration=len(lines) * line_seconds,
+            line_start=current * line_seconds,
+            line_end=(current + 1) * line_seconds,
+            playing=True,
+            artist="STZ Sessions",
+            title="Demo",
+            language=self.language,
+        )
+        size = scene_size(model.scene, BASE_FONT_PX, 760)
+        scale = min((self.width() - 24) / size.width(), (self.height() - 24) / size.height())
+        p.translate((self.width() - size.width() * scale) / 2, (self.height() - size.height() * scale) / 2)
+        p.scale(scale, scale)
+        paint_scene(model.scene, p, QRectF(0, 0, size.width(), size.height()), state)
 
 
 class WelcomeWindow(QDialog):
@@ -290,17 +326,18 @@ class WelcomeWindow(QDialog):
         styles.setSpacing(8)
         styles.addWidget(self._label(self._t("choose"), "section"))
         styles.addWidget(self._label(self._t("choose_note"), "muted"))
-        buttons = QHBoxLayout()
+        buttons = QGridLayout()
+        buttons.setSpacing(8)
         self.preset_group = QButtonGroup(self)
         self.preset_buttons: dict[str, QPushButton] = {}
-        for preset in ("minimal", "detailed", "context_2_2"):
+        for index, preset in enumerate(PRESET_ORDER):
             button = self._button(tr_settings_ui(self.language, f"preset_{preset}"))
             button.setCheckable(True)
             self.preset_group.addButton(button)
             button.setChecked(preset == self.selected_preset)
             button.clicked.connect(lambda checked=False, value=preset: self._select_preset(value))
             self.preset_buttons[preset] = button
-            buttons.addWidget(button, 1)
+            buttons.addWidget(button, index // 3, index % 3)
         styles.addLayout(buttons)
         body.addLayout(styles)
         line = QFrame()

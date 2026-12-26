@@ -5,6 +5,7 @@ import logging
 import threading
 import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 from PySide6.QtCore import QObject, Signal
@@ -22,6 +23,9 @@ except Exception:  # pragma: no cover - depends on Windows/winsdk install
 
 logger = logging.getLogger("stzlyrics_overlay.media")
 DEBUG_SAMPLE_SECONDS = 0.5
+MAX_THUMBNAIL_BYTES = 8 * 1024 * 1024
+# The art can arrive after the title, so it is read again a little later.
+COVER_READ_DELAYS = (0.0, 1.5, 4.0)
 
 
 def _timespan_to_seconds(value: Any) -> float:
@@ -70,6 +74,7 @@ class MediaState:
     source_app: str = ""
     is_active: bool = False
     polled_at: float = 0.0
+    position_is_live: bool = False  # position was advanced to the moment of the poll
 
     @property
     def is_playing(self) -> bool:
@@ -98,8 +103,64 @@ class MediaState:
         return cls(is_active=False, polled_at=time.time())
 
 
+async def _read_thumbnail(reference: Any) -> bytes:
+    from winsdk.windows.storage.streams import DataReader  # type: ignore
+
+    stream = await reference.open_read_async()
+    try:
+        size = int(stream.size)
+        if not 0 < size <= MAX_THUMBNAIL_BYTES:
+            return b""
+        reader = DataReader(stream.get_input_stream_at(0))
+        await reader.load_async(size)
+        data = bytearray(size)
+        reader.read_bytes(data)
+        return bytes(data)
+    finally:
+        stream.close()
+
+
+class LivePosition:
+    """Advance the reported position to "now".
+
+    Players publish the timeline only every few seconds (Spotify: about 4.5 s)
+    together with the time it was measured; read as is, it can be seconds old.
+    """
+
+    def __init__(self) -> None:
+        self._track = ""
+        self._playing: bool | None = None
+        self._since: datetime | None = None
+        self._measured: Any = None
+
+    def resolve(
+        self, position: float, duration: float, playing: bool, measured_at: Any, track: str,
+        now: datetime, rate: float = 1.0,
+    ) -> tuple[float, bool]:
+        # Right after resuming or changing track the timeline can still carry its old
+        # timestamp: time before the change was not played.
+        if (self._playing is False and playing) or (self._track and track != self._track):
+            self._since = now
+        if measured_at != self._measured:
+            self._since = None  # a fresh measurement already accounts for the change
+        self._playing, self._track, self._measured = playing, track, measured_at
+        if not playing or not isinstance(measured_at, datetime):
+            return position, False
+        try:
+            start = measured_at if self._since is None else max(measured_at, self._since)
+            age = (now - start).total_seconds()
+        except TypeError:
+            return position, False
+        limit = duration if duration > 0 else 3600.0
+        if not 0.0 <= age <= limit:  # players that never fill the timestamp report the year 1601
+            return position, False
+        advanced = position + age * (rate if rate > 0 else 1.0)
+        return (min(advanced, duration) if duration > 0 else advanced), True
+
+
 class MediaSessionService(QObject):
     state_changed = Signal(object)  # MediaState
+    cover_changed = Signal(bytes)  # album art of the current track; empty when there is none
     error = Signal(str)
 
     def __init__(self, poll_interval_ms: int = 300, parent: QObject | None = None) -> None:
@@ -109,6 +170,11 @@ class MediaSessionService(QObject):
         self._thread: threading.Thread | None = None
         self._last_debug_poll_log_at = 0.0
         self._last_poll_started_mono = 0.0
+        self._live_position = LivePosition()
+        self._cover_track = ""
+        self._cover_since = 0.0
+        self._cover_reads = 0
+        self._cover_data: bytes | None = None
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -181,6 +247,16 @@ class MediaSessionService(QObject):
         artist = str(getattr(media_props, "artist", "") or "").strip()
         title = str(getattr(media_props, "title", "") or "").strip()
         source_app = str(getattr(session, "source_app_user_model_id", "") or "")
+        position_seconds, is_live = self._live_position.resolve(
+            position_seconds,
+            duration_seconds,
+            playback_status.lower() == "playing",
+            getattr(timeline, "last_updated_time", None),
+            f"{source_app}|{artist}|{title}",
+            datetime.now(timezone.utc),
+            float(getattr(playback_info, "playback_rate", None) or 1.0),
+        )
+        await self._update_cover(f"{artist}|{title}", getattr(media_props, "thumbnail", None))
         return MediaState(
             artist=artist,
             title=title,
@@ -190,7 +266,26 @@ class MediaSessionService(QObject):
             source_app=source_app,
             is_active=bool(artist or title),
             polled_at=time.time(),
+            position_is_live=is_live,
         )
+
+    async def _update_cover(self, track: str, thumbnail: Any) -> None:
+        now = time.monotonic()
+        if track != self._cover_track:
+            self._cover_track, self._cover_since, self._cover_reads = track, now, 0
+        if self._cover_reads >= len(COVER_READ_DELAYS) or now - self._cover_since < COVER_READ_DELAYS[self._cover_reads]:
+            return
+        self._cover_reads += 1
+        data = b""
+        if thumbnail is not None:
+            try:
+                data = await asyncio.wait_for(_read_thumbnail(thumbnail), timeout=1.0)
+            except Exception as exc:  # pragma: no cover - runtime-specific
+                logger.debug("Could not read album art: %s", exc)
+                return
+        if data != self._cover_data:
+            self._cover_data = data
+            self.cover_changed.emit(data)
 
     def _emit_poll_debug_log(self, state: MediaState, *, poll_elapsed_ms: float = 0.0, poll_gap_ms: float = 0.0) -> None:
         now = time.monotonic()

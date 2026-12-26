@@ -16,15 +16,16 @@ from PySide6.QtWidgets import QApplication
 from app.config import AppConfig, AppPaths, load_config, save_config
 from app.layout_presets import normalize_layout_preset
 from app.i18n import tr_ui
-from app.services.cache import LyricsCache, build_track_cache_key
+from app.services.cache import LyricsCache, build_track_cache_key, build_word_cache_key
 from app.services.lrclib_client import LrclibClient, LrclibResult
 from app.services.lrclib_client import (
     OUTCOME_FAIL_TRANSIENT_NETWORK,
     OUTCOME_SUCCESS_NO_SYNCED,
 )
-from app.services.lyrics_sync import LyricsSynchronizer, parse_lrc
+from app.services.lyrics_sync import WORD_TIMESTAMP_RE, LyricsSynchronizer, parse_lrc
 from app.services.media_session import MediaSessionService, MediaState
 from app.services.windows_startup import is_startup_enabled, is_supported as startup_is_supported, set_startup_enabled
+from app.ui.cover_color import accent_from_cover
 from app.ui.overlay_window import OverlayWindow, PositionPayload
 from app.ui.settings_window import SettingsValues, SettingsWindow
 from app.ui.system_tray import TrayController
@@ -46,6 +47,9 @@ CLOCK_PLAYING_PROGRESS_GRACE_SECONDS = 1.2
 CLOCK_PLAY_STATE_HYSTERESIS_POLLS = 2
 # Ignore tiny raw jitter from GSMTC (especially while paused).
 CLOCK_RAW_PROGRESS_EPSILON_SECONDS = 0.20
+# Positions already advanced to the poll time only carry a few ms of noise.
+CLOCK_LIVE_TOLERANCE_SECONDS = 0.03
+CLOCK_LIVE_GAIN = 0.35
 
 
 @dataclass(slots=True)
@@ -57,6 +61,8 @@ class _LyricsRequest:
     title: str
     cancel_event: threading.Event
     started_at: float
+    duration_seconds: float = 0.0
+    upgrade: bool = False
 
 
 @dataclass(slots=True)
@@ -66,6 +72,7 @@ class _QueuedFetch:
     artist: str
     title: str
     force_network: bool = False
+    upgrade: bool = False  # line-synced lyrics are already showing; look for word timing quietly
 
 
 @dataclass(slots=True)
@@ -207,7 +214,12 @@ class _PlaybackClock:
             now_mono=now,
         )
         explicit_paused = (not bool(state.is_playing)) and (raw_status == "paused")
-        if explicit_paused:
+        if bool(state.is_playing) and bool(getattr(state, "position_is_live", False)) and not self.is_playing:
+            # A live position proves playback; waiting for a second poll would start late.
+            self._candidate_playing = True
+            self._candidate_playing_count = CLOCK_PLAY_STATE_HYSTERESIS_POLLS
+            self.is_playing = True
+        elif explicit_paused:
             # Trust an explicit PAUSED signal immediately to avoid multi-second lag
             # from the recent-progress grace window + hysteresis.
             self._candidate_playing = False
@@ -216,7 +228,8 @@ class _PlaybackClock:
         else:
             self._apply_play_state_hysteresis(candidate_playing)
 
-        if self.is_playing and (err < -self.backward_lag_ignore_s):
+        live = bool(getattr(state, "position_is_live", False)) and self.is_playing
+        if self.is_playing and (not live) and (err < -self.backward_lag_ignore_s):
             # GSMTC (notably Spotify) can freeze the reported timeline position for
             # several polls and then jump forward. Ignore that stale raw position
             # while playing unless there was a clear backward jump (seek).
@@ -276,7 +289,11 @@ class _PlaybackClock:
                 reset_reason="pause_anchor",
             )
 
-        if self.enable_soft_correction and abs(err) > 0.0:
+        if live and abs(err) > CLOCK_LIVE_TOLERANCE_SECONDS:
+            # A live position is trustworthy: glide to it instead of keeping the error for the whole song.
+            self.anchor_pos = self.anchor_pos + err * CLOCK_LIVE_GAIN
+            self.last_error = err * (1.0 - CLOCK_LIVE_GAIN)
+        elif self.enable_soft_correction and abs(err) > 0.0:
             correction = max(
                 -self.soft_correction_clamp_s,
                 min(self.soft_correction_clamp_s, err * self.soft_correction_gain),
@@ -353,6 +370,7 @@ class AppController(QObject):
         self._current_track_key = ""
         self._current_track_seq = 0
         self._last_lyric_line = ""
+        self._last_lyric_index = -1
         self._last_good_lyric_line = ""
         self._last_good_lyric_at = 0.0
         self._latched_paused_line: str | None = None
@@ -397,6 +415,7 @@ class AppController(QObject):
         self.overlay.position_committed.connect(self._on_position_committed)
         self.media_service.state_changed.connect(self._on_media_state)
         self.media_service.error.connect(self._on_media_error)
+        self.media_service.cover_changed.connect(self._on_cover_changed)
 
         self.tray.open_settings_requested.connect(self._open_settings_window)
         self.tray.open_welcome_requested.connect(self._open_welcome_window)
@@ -479,6 +498,9 @@ class AppController(QObject):
             self.overlay.set_lyric_text(self._tr("overlay_winsdk_not_installed"))
         self.tray.set_tooltip(self._tr("tray_tooltip_error", app_name=self._tr("app_name"), message=message))
 
+    def _on_cover_changed(self, data: bytes) -> None:
+        self.overlay.set_cover_accent(accent_from_cover(bytes(data)) if data else None)
+
     def _on_media_state(self, state_obj: object) -> None:
         if not isinstance(state_obj, MediaState):
             return
@@ -525,6 +547,7 @@ class AppController(QObject):
             self._cancel_active_fetch()
             self.overlay.set_status_hint("")
             self.overlay.set_clock_debug_text("")
+            self.overlay.clear_media()
             if self._current_track_key:
                 self._current_track_key = ""
                 self.sync.clear()
@@ -704,9 +727,13 @@ class AppController(QObject):
 
     def _queue_or_start_fetch(self, queued: _QueuedFetch) -> None:
         # Try cache first unless explicitly forcing network.
-        cache_key = build_track_cache_key(queued.artist, queued.title)
+        cache_key = build_word_cache_key(queued.artist, queued.title)
         if not queued.force_network:
             cached = self.lyrics_cache.get(cache_key)
+            if cached is None:
+                # Entries from before word timing: show them now, then look for an upgrade once.
+                cached = self.lyrics_cache.get(build_track_cache_key(queued.artist, queued.title))
+                queued.upgrade = cached is not None and cached.is_synced
             if cached is not None:
                 if queued.track_seq != self._current_track_seq or queued.track_key != self._current_track_key:
                     return
@@ -718,8 +745,10 @@ class AppController(QObject):
                 self._pending_fallback_track_seq = -1
                 self._pending_fallback_text = ""
                 self._apply_lyrics_payload(cached.content, cached.is_synced)
-                return
-            self.logger.info("Cache miss: %s", cache_key)
+                if not queued.upgrade:
+                    return
+            else:
+                self.logger.info("Cache miss: %s", cache_key)
 
         if self._fetch_inflight:
             self.logger.info(
@@ -753,12 +782,15 @@ class AppController(QObject):
             title=queued.title,
             cancel_event=threading.Event(),
             started_at=time.perf_counter(),
+            duration_seconds=self._current_media.duration_seconds,
+            upgrade=queued.upgrade,
         )
         self._active_request = request
         self._fetch_inflight = True
-        self.overlay.set_status_hint(
-            self._tr("status_fetch_attempt", attempt=1, total=self._total_attempts())
-        )
+        if not request.upgrade:
+            self.overlay.set_status_hint(
+                self._tr("status_fetch_attempt", attempt=1, total=self._total_attempts())
+            )
         self.logger.info(
             "Lyrics request start request_id=%s track_seq=%s track_key=%r",
             request.request_id,
@@ -790,6 +822,7 @@ class AppController(QObject):
         result: LrclibResult = self.lrclib_client.search(
             request.artist,
             request.title,
+            duration_seconds=request.duration_seconds,
             progress_callback=progress,
             cancel_event=request.cancel_event,
         )
@@ -801,7 +834,7 @@ class AppController(QObject):
             and request.track_key == self._current_track_key
         ):
             self.lyrics_cache.put(
-                build_track_cache_key(request.artist, request.title),
+                build_word_cache_key(request.artist, request.title),
                 result.lyrics_text,
                 is_synced=result.is_synced,
                 artist=request.artist,
@@ -819,6 +852,7 @@ class AppController(QObject):
             "transient_error": result.transient_error,
             "error_code": result.error_code,
             "outcome": result.outcome,
+            "upgrade": request.upgrade,
             "elapsed_ms": int((time.perf_counter() - request.started_at) * 1000),
         }
 
@@ -839,6 +873,7 @@ class AppController(QObject):
                 "transient_error": True,
                 "error_code": "worker_exception",
                 "outcome": OUTCOME_FAIL_TRANSIENT_NETWORK,
+                "upgrade": request.upgrade,
                 "elapsed_ms": int((time.perf_counter() - request.started_at) * 1000),
             }
         self._lyrics_result_ready.emit(payload)
@@ -851,7 +886,7 @@ class AppController(QObject):
         if payload_obj.get("track_key") != self._current_track_key:
             return
         active = self._active_request
-        if active is None or payload_obj.get("request_id") != active.request_id:
+        if active is None or active.upgrade or payload_obj.get("request_id") != active.request_id:
             return
 
         stage = str(payload_obj.get("stage") or "")
@@ -907,6 +942,12 @@ class AppController(QObject):
             return
         if payload_obj.get("error_code") == "cancelled":
             self.logger.info("Discarded cancelled response request_id=%s", request_id)
+            return
+        if payload_obj.get("upgrade"):
+            # The current lyrics stay unless the answer really brings word timing.
+            text = str(payload_obj.get("lyrics_text") or "")
+            if payload_obj.get("is_synced") and WORD_TIMESTAMP_RE.search(text):
+                self._apply_lyrics_payload(text, True)
             return
 
         self._failure_hold_timer.stop()
@@ -1045,6 +1086,19 @@ class AppController(QObject):
         self.overlay.set_lyric_text(fallback)
         self.overlay.set_status_hint("")
 
+    def _lyric_offset(self) -> float:
+        """Word animation has its own offset: a lead that helps reading a line makes single words early."""
+        if self.overlay.animates_words() and self.sync.has_words():
+            return float(self.config.lyrics.word_offset_seconds) + self.overlay.word_lead()
+        return float(self.config.lyrics.offset_seconds)
+
+    def _push_lyric_timing(self) -> None:
+        span = self.sync.current_span()
+        if span is not None:
+            offset = self._lyric_offset()
+            words = [(start - offset, word) for start, word in self.sync.current_words()]
+            self.overlay.set_lyric_timing(span[0] - offset, span[1] - offset, words)
+
     def _set_overlay_synced_lyric(self, line: str) -> None:
         context_request = self.overlay.lyric_context_request()
         if context_request is not None and self.sync.has_synced():
@@ -1080,7 +1134,7 @@ class AppController(QObject):
                     )
                     line = self.sync.current_line(
                         playback_position=pos_est,
-                        offset_seconds=self.config.lyrics.offset_seconds,
+                        offset_seconds=self._lyric_offset(),
                     )
                 self._latched_paused_line = line or ""
                 self.logger.debug("lyrics_pause_latch line=%r", self._latched_paused_line)
@@ -1088,6 +1142,7 @@ class AppController(QObject):
             if force or self._last_lyric_line != (self._latched_paused_line or ""):
                 self._last_lyric_line = self._latched_paused_line or ""
                 self._set_overlay_synced_lyric(shown)
+                self._push_lyric_timing()
             self._was_effective_playing = False
             return
         if self._latched_paused_line is not None:
@@ -1095,15 +1150,19 @@ class AppController(QObject):
         pos_est = self._playback_clock.estimated_position() if position_seconds is None else float(position_seconds)
         line = self.sync.current_line(
             playback_position=pos_est,
-            offset_seconds=self.config.lyrics.offset_seconds,
+            offset_seconds=self._lyric_offset(),
         )
-        if not force and line == self._last_lyric_line:
+        index = self.sync.current_index()
+        # Repeated lines have the same text, so the index has to match too.
+        if not force and line == self._last_lyric_line and index == self._last_lyric_index:
             context_request = self.overlay.lyric_context_request()
             if context_request is None or self.overlay.has_lyric_context():
                 return
         self._last_lyric_line = line
+        self._last_lyric_index = index
         shown = line or "..."
         self._set_overlay_synced_lyric(shown)
+        self._push_lyric_timing()
         if line:
             self._last_good_lyric_line = line
             self._last_good_lyric_at = time.time()
@@ -1266,12 +1325,17 @@ class AppController(QObject):
         self.config.lyrics.language = payload_obj.language
         self.config.overlay.layout_preset = payload_obj.layout_preset
         self.config.overlay.context_animation_style = payload_obj.context_animation_style
+        self.config.overlay.terminal_theme = payload_obj.terminal_theme
+        self.config.overlay.kinetic_scale = int(payload_obj.kinetic_scale)
+        self.config.overlay.kinetic_background = payload_obj.kinetic_background
+        self.config.overlay.kinetic_accent = payload_obj.kinetic_accent
+        self.config.overlay.kinetic_accent_from_cover = bool(payload_obj.kinetic_accent_from_cover)
+        self.config.lyrics.word_offset_seconds = float(payload_obj.word_offset_seconds)
         self.config.overlay.start_with_windows = (
             bool(payload_obj.start_with_windows)
             if startup_applied_state is None
             else bool(startup_applied_state)
         )
-        self.config.overlay.always_on_top = bool(payload_obj.always_on_top)
         self.config.set_preset_always_on_top(payload_obj.layout_preset, payload_obj.always_on_top)
         self.config.overlay.click_through = bool(payload_obj.click_through)
         self.config.overlay.snap_to_taskbar = bool(payload_obj.snap_to_taskbar)

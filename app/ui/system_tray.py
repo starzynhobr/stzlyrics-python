@@ -7,6 +7,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication, QMenu, QStyle, QSystemTrayIcon
 
 from app.i18n import tr_settings_ui, tr_ui
+from app.layout_presets import PRESET_ORDER
 from app.ui.app_icon import load_tray_icon
 
 
@@ -33,7 +34,7 @@ class TrayController(QObject):
 
         self.preset_menu = self.menu.addMenu("")
         self.preset_actions = {}
-        for preset in ("minimal", "detailed", "context_2_2"):
+        for preset in PRESET_ORDER:
             action = QAction("", self.preset_menu)
             action.setCheckable(True)
             action.triggered.connect(lambda checked=False, value=preset: self.layout_preset_requested.emit(value))
@@ -86,9 +87,8 @@ class TrayController(QObject):
         self.action_settings.setText(tr_ui(self._language_code, "tray_settings"))
         self.action_welcome.setText(tr_ui(self._language_code, "tray_welcome"))
         self.preset_menu.setTitle(tr_settings_ui(self._language_code, "label_mode_preset"))
-        for preset, key in (("minimal", "preset_minimal"), ("detailed", "preset_detailed"),
-                            ("context_2_2", "preset_context_2_2")):
-            self.preset_actions[preset].setText(tr_settings_ui(self._language_code, key))
+        for preset, action in self.preset_actions.items():
+            action.setText(tr_settings_ui(self._language_code, f"preset_{preset}"))
         self.action_open_cache.setText(tr_ui(self._language_code, "tray_open_cache"))
         self.action_reload_current_lyrics.setText(tr_ui(self._language_code, "tray_reload_current_lyrics"))
         self.action_reload_config.setText(tr_ui(self._language_code, "tray_reload_config"))

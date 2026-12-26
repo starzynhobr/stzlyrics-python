@@ -4,13 +4,16 @@ import logging
 import time
 from dataclasses import dataclass
 
-from PySide6.QtCore import QPoint, QRect, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QMouseEvent, QPainter
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QFontInfo, QFontMetrics, QGuiApplication, QMouseEvent, QPainter
 from PySide6.QtWidgets import QWidget
 
 from app.config import AppConfig
 from app.layout_presets import build_layout_render_model, normalize_context_animation_style
 from app.ui.color_utils import qcolor_from_rgba_hex
+from app.ui.kinetic import warm_up as warm_up_kinetic
+from app.ui.scene_state import SceneState
+from app.ui.scenes import LINE_TRANSITION_SECONDS, paint_scene, scene_size
 from app.ui.windows_api import WinRect, set_click_through, set_window_topmost, snap_position
 
 
@@ -63,6 +66,20 @@ class OverlayWindow(QWidget):
         self._context_anim_started_at = 0.0
         self._context_anim_direction = 0
         self._context_anim_style = "slide_fade"
+        self._artist = ""
+        self._title = ""
+        self._source = ""
+        self._position = 0.0
+        self._position_at = time.monotonic()
+        self._duration = 0.0
+        self._playing = False
+        self._line_timing: tuple[float, float] | None = None
+        self._cover_accent: QColor | None = None
+        self._line_words: list[tuple[float, str]] = []
+        self._previous_words: list[str] = []
+        self._line_changed_at = 0.0
+        self._line_step = 0
+        self._previous_line = ""
         self._click_through = bool(config.overlay.click_through)
         self._snap_enabled = bool(config.overlay.snap_to_taskbar)
         self._dragging = False
@@ -81,6 +98,9 @@ class OverlayWindow(QWidget):
         self._context_anim_timer = QTimer(self)
         self._context_anim_timer.setInterval(16)
         self._context_anim_timer.timeout.connect(self._context_anim_tick)
+        self._scene_timer = QTimer(self)
+        self._scene_timer.setTimerType(Qt.PreciseTimer)
+        self._scene_timer.timeout.connect(self._scene_tick)
 
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
@@ -133,9 +153,17 @@ class OverlayWindow(QWidget):
         self._apply_overlay_size()
         if not self.lyric_context_request():
             self._clear_lyric_context()
+        if self._layout_model.scene == "kinetic":
+            warm_up_kinetic()
+        self._sync_scene_timer()
         self.update()
 
     def _apply_overlay_size(self) -> None:
+        if self._layout_model.scene:
+            size = scene_size(self._layout_model.scene, self._lyric_font_px(), int(self._config.overlay.width),
+                              self._config.overlay.kinetic_scale / 100)
+            self.resize(max(1, round(size.width())), max(1, round(size.height())))
+            return
         width = int(getattr(self._config.overlay, "width", self.width() or 0))
         base_height = int(getattr(self._config.overlay, "height", self.height() or 0))
         min_height = self._minimum_height_for_current_layout()
@@ -156,6 +184,92 @@ class OverlayWindow(QWidget):
         header_height = int(self._layout_model.header_height) if self._layout_model.show_header else 0
         header_gap = int(self._layout_model.header_gap) if self._layout_model.show_header else 0
         return (pad_y * 2) + header_height + header_gap + content_height + 2
+
+    def _lyric_font_px(self) -> float:
+        return float(QFontInfo(QFont(self._config.font.family, int(self._config.font.size))).pixelSize())
+
+    def _scene_tick(self) -> None:
+        self._sync_scene_timer()
+        self.update()
+
+    def _sync_scene_timer(self) -> None:
+        """Animate only while something moves; idle just keeps the clock fresh."""
+        scene = self._layout_model.scene
+        moving = self._playing or (time.monotonic() - self._line_changed_at) < LINE_TRANSITION_SECONDS + 0.1
+        interval = 0
+        if scene and self.isVisible():
+            frame = 16 if scene == "kinetic" else 33
+            interval = frame if moving else (1000 if scene == "terminal" else 0)
+        if interval == 0:
+            self._scene_timer.stop()
+        elif not self._scene_timer.isActive() or self._scene_timer.interval() != interval:
+            self._scene_timer.start(interval)
+
+    def _mark_line_change(self, previous: str, step: int) -> None:
+        self._previous_line = previous
+        self._previous_words = [word for _, word in self._line_words]
+        self._line_words = []
+        self._line_step = step
+        self._line_changed_at = time.monotonic()
+        self._sync_scene_timer()
+
+    def set_cover_accent(self, color: QColor | None) -> None:
+        self._cover_accent = color
+        self.update()
+
+    def word_lead(self) -> float:
+        """Seconds to start early so that a word has landed, not just begun, when it is sung."""
+        return {"kinetic": 0.14, "karaoke": 0.05}.get(self._layout_model.scene, 0.0)
+
+    def animates_words(self) -> bool:
+        return self._layout_model.scene in ("karaoke", "kinetic")
+
+    def set_lyric_timing(self, start: float, end: float, words: list[tuple[float, str]] | None = None) -> None:
+        self._line_timing = (float(start), float(end))
+        self._line_words = list(words or [])
+
+    def clear_media(self) -> None:
+        self._artist = self._title = self._source = ""
+        self._position = self._duration = 0.0
+        self._playing = False
+        self._sync_scene_timer()
+        self.update()
+
+    def _scene_state(self) -> SceneState:
+        now = time.monotonic()
+        position = self._position + (now - self._position_at if self._playing else 0.0)
+        if self._duration > 0:
+            position = min(position, self._duration)
+        has_context = self._context_lines is not None
+        start, end = self._line_timing if (has_context and self._line_timing) else (None, 0.0)
+        return SceneState(
+            lines=self._context_lines if has_context else [self._lyric_text],
+            slot=self._context_current_slot if has_context else 0,
+            previous_text=self._previous_line,
+            step=self._line_step,
+            line_age=now - self._line_changed_at,
+            position=position,
+            duration=self._duration,
+            line_start=start,
+            line_end=end,
+            words=self._line_words if start is not None else [],
+            previous=self._previous_words,
+            index=max(0, self._context_anchor_index),
+            playing=self._playing,
+            artist=self._artist,
+            title=self._title,
+            source=self._source,
+            status=self._status_hint,
+            family=self._config.font.family,
+            font_px=self._lyric_font_px(),
+            color=self._lyric_color,
+            shadow=self._shadow_color if self._config.font.shadow.enabled else None,
+            accent=(self._cover_accent if self._config.overlay.kinetic_accent_from_cover else None)
+            or _safe_color(self._config.overlay.kinetic_accent, "#4CC9D8FF"),
+            stage=self._config.overlay.kinetic_background == "stage",
+            theme=self._config.overlay.terminal_theme,
+            language=self._config.lyrics.language,
+        )
 
     def _log_color_application(self) -> None:
         logger.info(
@@ -188,6 +302,12 @@ class OverlayWindow(QWidget):
         is_playing: bool,
         source_app: str = "",
     ) -> None:
+        self._artist, self._title, self._source = artist, title, source_app
+        self._position = float(position_seconds)
+        self._position_at = time.monotonic()
+        self._duration = float(duration_seconds)
+        self._playing = bool(is_playing)
+        self._sync_scene_timer()
         track = f"{artist} - {title}".strip(" -")
         pos = _format_time(position_seconds)
         dur = _format_time(duration_seconds) if duration_seconds > 0 else "--:--"
@@ -198,8 +318,11 @@ class OverlayWindow(QWidget):
         self.update()
 
     def set_lyric_text(self, text: str) -> None:
+        new_text = (text or "").strip()
+        if new_text != self._lyric_text or self._context_lines is not None:
+            self._mark_line_change(self._lyric_text, 0)
         self._clear_lyric_context()
-        self._lyric_text = (text or "").strip()
+        self._lyric_text = new_text
         self.update()
 
     def lyric_context_request(self) -> tuple[int, int] | None:
@@ -232,6 +355,10 @@ class OverlayWindow(QWidget):
         prev_lines = self._context_lines
         prev_anchor = self._context_anchor_index
         prev_slot = self._context_current_slot
+        new_text = sanitized[slot]
+        if prev_lines is None or int(anchor_index) != prev_anchor or new_text != self._lyric_text:
+            advanced = prev_lines is not None and int(anchor_index) - prev_anchor == 1
+            self._mark_line_change(self._lyric_text, 1 if advanced else 0)
         self._context_lines = sanitized
         self._context_current_slot = slot
         self._context_anchor_index = int(anchor_index)
@@ -284,6 +411,7 @@ class OverlayWindow(QWidget):
         self._context_lines = None
         self._context_current_slot = 0
         self._context_anchor_index = -1
+        self._line_timing = None
 
     def _context_anim_tick(self) -> None:
         if self._context_prev_lines is None or self._context_anim_direction == 0:
@@ -494,19 +622,40 @@ class OverlayWindow(QWidget):
         super().showEvent(event)
         self.apply_click_through()
         self._sync_topmost_guard_timer()
+        self._sync_scene_timer()
         self._ensure_topmost_if_needed()
         QTimer.singleShot(100, self._ensure_topmost_if_needed)
 
     def hideEvent(self, event) -> None:  # noqa: N802
         super().hideEvent(event)
         self._sync_topmost_guard_timer()
+        self._sync_scene_timer()
         if self._context_anim_timer.isActive():
             self._context_anim_timer.stop()
+
+    def enterEvent(self, event) -> None:  # noqa: N802
+        super().enterEvent(event)
+        self.update()
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        super().leaveEvent(event)
+        self.update()
 
     def paintEvent(self, event) -> None:  # noqa: N802
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing, True)
         painter.setRenderHint(QPainter.TextAntialiasing, True)
+
+        if self._layout_model.scene:
+            if not self._click_through and self._layout_model.scene != "terminal":
+                # Windows sends clicks on fully transparent pixels to the window below;
+                # an invisible fill keeps the whole area draggable.
+                # The frame only shows under the pointer, as a hint of where to drag.
+                painter.setPen(QColor(255, 255, 255, 60) if self.underMouse() or self._dragging else Qt.NoPen)
+                painter.setBrush(QColor(0, 0, 0, 1))
+                painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 8, 8)
+            paint_scene(self._layout_model.scene, painter, QRectF(self.rect()), self._scene_state())
+            return
 
         pad_x = int(self._config.overlay.padding_x)
         pad_y = int(self._config.overlay.padding_y)
