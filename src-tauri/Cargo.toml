@@ -1,6 +1,6 @@
 [package]
 name = "stzlyrics"
-version = "2.0.0-alpha.1"
+version = "0.0.0" # the app version lives in package.json
 description = "Synced lyrics on your desktop"
 edition = "2021"
 
@@ -11,6 +11,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
 serde_json = "1"
 
 [profile.release]

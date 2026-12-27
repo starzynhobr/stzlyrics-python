@@ -29,6 +29,10 @@ export const fr: typeof pt = {
   saved: 'Tout est enregistré', live: 'Les changements s’appliquent aussitôt', undo: 'Annuler', close: 'Fermer', minimize: 'Réduire',
   nothing: 'Aucune lecture en cours', nothingHint: 'Lance un morceau pour voir ses paroles ici', sections: 'Sections', preview: 'Aperçu du bureau', adjust: 'Réglages',
   words: ['la', 'ville', 'vit', 'en', 'musique'],
+  update: {
+    version: 'Version', to: (version) => `Passer à la version ${version}`, check: 'Rechercher une mise à jour', latest: 'Tu as déjà la dernière version', checking: 'Recherche en cours',
+    downloading: 'Téléchargement', failed: 'Ça n’a pas marché. Réessaie un peu plus tard', hint: 'Une notification t’attendra à la prochaine sortie', restarts: 'L’appli se ferme et se rouvre toute seule',
+  },
   tray: { settings: 'Paramètres', toggle: 'Afficher ou masquer les paroles', quit: 'Quitter' },
   fatal: (detail) => `Impossible de démarrer le service de paroles${detail ? ` : ${detail}` : ''}`,
 }

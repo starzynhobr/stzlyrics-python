@@ -29,6 +29,10 @@ export const pt = {
   saved: 'Tudo salvo', live: 'Mudanças valem na hora', undo: 'Desfazer', close: 'Fechar', minimize: 'Minimizar',
   nothing: 'Nada tocando', nothingHint: 'Dê play em uma música para ver a letra dela aqui', sections: 'Seções', preview: 'Prévia na área de trabalho', adjust: 'Ajustes',
   words: ['a', 'cidade', 'muda', 'de', 'tom'],
+  update: {
+    version: 'Versão', to: (version: string) => `Atualizar para ${version}`, check: 'Procurar atualização', latest: 'Você já tem a versão mais recente', checking: 'Procurando',
+    downloading: 'Baixando', failed: 'Não deu certo. Tente de novo daqui a pouco', hint: 'O app avisa quando sair uma nova', restarts: 'O app fecha e abre sozinho',
+  },
   tray: { settings: 'Configurações', toggle: 'Mostrar ou esconder a letra', quit: 'Sair' },
   fatal: (detail?: string) => `O serviço de letras não abriu${detail ? `: ${detail}` : ''}`,
 }

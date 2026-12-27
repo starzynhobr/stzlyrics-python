@@ -1,0 +1,55 @@
+# Pushing a tag such as v2.0.0 builds, signs and publishes that version; installed copies then offer it.
+# Versions with a suffix (v2.1.0-beta.1) become pre-releases, which nobody is offered.
+name: Release
+on:
+  push:
+    tags: ['v2.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches package.json
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME, but package.json says $version" }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Test
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          npx tsc --noEmit
+          npm test
+          python -m venv backend/.venv
+          backend/.venv/Scripts/python -m pip install --quiet -e "backend[dev]"
+          backend/.venv/Scripts/python -m pytest -q backend
+      - name: Build and sign
+        run: ./scripts/release.ps1
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      - name: Publish
+        run: |
+          if (-not (Test-Path src-tauri/target/release/bundle/nsis/latest.json)) { throw 'The build was not signed: is the TAURI_SIGNING_PRIVATE_KEY secret set?' }
+          $files = Get-ChildItem src-tauri/target/release/bundle/nsis/latest.json, "src-tauri/target/release/bundle/nsis/*$($env:GITHUB_REF_NAME.TrimStart('v'))_x64-setup.exe"
+          $kind = if ($env:GITHUB_REF_NAME.Contains('-')) { '--prerelease' } else { '--latest' }
+          gh release create $env:GITHUB_REF_NAME $files.FullName --title "STZLyrics $($env:GITHUB_REF_NAME.TrimStart('v'))" --generate-notes --verify-tag $kind
+        env:
+          GH_TOKEN: ${{ github.token }}

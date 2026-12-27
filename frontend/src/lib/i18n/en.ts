@@ -29,6 +29,10 @@ export const en: typeof pt = {
   saved: 'All saved', live: 'Changes apply right away', undo: 'Undo', close: 'Close', minimize: 'Minimize',
   nothing: 'Nothing playing', nothingHint: 'Play a song to see its lyrics here', sections: 'Sections', preview: 'Desktop preview', adjust: 'Settings',
   words: ['a', 'city', 'turns', 'to', 'song'],
+  update: {
+    version: 'Version', to: (version) => `Update to ${version}`, check: 'Check for updates', latest: 'You have the latest version', checking: 'Checking',
+    downloading: 'Downloading', failed: 'That did not work. Try again in a while', hint: 'You will be told when a new one is out', restarts: 'The app closes and opens by itself',
+  },
   tray: { settings: 'Settings', toggle: 'Show or hide lyrics', quit: 'Quit' },
   fatal: (detail) => `The lyrics service did not open${detail ? `: ${detail}` : ''}`,
 }

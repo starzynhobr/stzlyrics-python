@@ -29,6 +29,10 @@ export const es: typeof pt = {
   saved: 'Todo guardado', live: 'Los cambios se aplican al instante', undo: 'Deshacer', close: 'Cerrar', minimize: 'Minimizar',
   nothing: 'No suena nada', nothingHint: 'Pon una canción para ver la letra aquí', sections: 'Secciones', preview: 'Vista previa del escritorio', adjust: 'Ajustes',
   words: ['la', 'ciudad', 'sueña', 'en', 'azul'],
+  update: {
+    version: 'Versión', to: (version) => `Actualizar a ${version}`, check: 'Buscar actualizaciones', latest: 'Ya tienes la última versión', checking: 'Buscando',
+    downloading: 'Descargando', failed: 'No ha funcionado. Inténtalo de nuevo en un rato', hint: 'Te avisaremos cuando salga una nueva', restarts: 'La aplicación se cierra y se abre sola',
+  },
   tray: { settings: 'Configuración', toggle: 'Mostrar u ocultar la letra', quit: 'Salir' },
   fatal: (detail) => `No se pudo iniciar el servicio de letras${detail ? `: ${detail}` : ''}`,
 }

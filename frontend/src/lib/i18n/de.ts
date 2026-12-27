@@ -29,6 +29,10 @@ export const de: typeof pt = {
   saved: 'Alles gespeichert', live: 'Änderungen gelten sofort', undo: 'Rückgängig', close: 'Schließen', minimize: 'Minimieren',
   nothing: 'Gerade läuft nichts', nothingHint: 'Spiel einen Song ab, um hier den Songtext zu sehen', sections: 'Bereiche', preview: 'Desktopvorschau', adjust: 'Einstellungen',
   words: ['die', 'Stadt', 'singt', 'im', 'Takt'],
+  update: {
+    version: 'Version', to: (version) => `Auf ${version} aktualisieren`, check: 'Nach Updates suchen', latest: 'Du hast schon die neueste Version', checking: 'Suche läuft',
+    downloading: 'Wird geladen', failed: 'Das hat nicht geklappt. Versuch es später noch mal', hint: 'Du bekommst Bescheid, wenn es eine neue gibt', restarts: 'Die App schließt und öffnet sich von selbst',
+  },
   tray: { settings: 'Einstellungen', toggle: 'Songtext ein- oder ausblenden', quit: 'Beenden' },
   fatal: (detail) => `Der Songtextdienst konnte nicht gestartet werden${detail ? `: ${detail}` : ''}`,
 }

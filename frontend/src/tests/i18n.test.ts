@@ -30,6 +30,7 @@ describe.each(LANGUAGES)('%s', (language) => {
     checkText(strings('pt-BR'), t)
     expect(t.fatal().trim()).not.toBe('')
     expect(t.fatal('detail')).toContain('detail')
+    expect(t.update.to('2.1.0')).toContain('2.1.0')
     expect(t.before).toContain('{n}')
     expect(t.after).toContain('{n}')
   })

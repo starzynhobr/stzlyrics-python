@@ -29,6 +29,10 @@ export const it: typeof pt = {
   saved: 'Tutto salvato', live: 'Le modifiche hanno effetto immediato', undo: 'Annulla', close: 'Chiudi', minimize: 'Riduci a icona',
   nothing: 'Nessun brano in ascolto', nothingHint: 'Avvia un brano per vedere qui il testo', sections: 'Sezioni', preview: 'Anteprima del desktop', adjust: 'Impostazioni',
   words: ['la', 'città', 'vive', 'di', 'musica'],
+  update: {
+    version: 'Versione', to: (version) => `Aggiorna alla ${version}`, check: 'Cerca aggiornamenti', latest: 'Hai già l’ultima versione', checking: 'Ricerca in corso',
+    downloading: 'Download in corso', failed: 'Non ha funzionato. Riprova tra poco', hint: 'Ti avviseremo quando ne esce una nuova', restarts: 'L’app si chiude e si riapre da sola',
+  },
   tray: { settings: 'Impostazioni', toggle: 'Mostra o nascondi il testo', quit: 'Esci' },
   fatal: (detail) => `Impossibile avviare il servizio di ricerca testi${detail ? `: ${detail}` : ''}`,
 }

@@ -17,6 +17,28 @@ if (Test-Path $target) { Remove-Item $target -Recurse -Force }
 Copy-Item "$root\build\dist\stzlyrics-backend" $target -Recurse
 
 Set-Location $root
-npx tauri build --config src-tauri/tauri.release.json
+# Installed copies only accept updates signed with this key. Without it the build works, but cannot update anyone.
+$key = "$HOME\.tauri\stzlyrics.key"
+if (-not $env:TAURI_SIGNING_PRIVATE_KEY -and (Test-Path $key)) { $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content $key -Raw).Trim() }
+$configs = @('--config', 'src-tauri/tauri.release.json')
+if ($env:TAURI_SIGNING_PRIVATE_KEY) {
+  if ($null -eq $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) { $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '' }
+  $configs += '--config', 'src-tauri/tauri.signed.json'
+}
+npx tauri build @configs
 if ($LASTEXITCODE) { throw 'Could not build the app' }
-Get-ChildItem "$root\src-tauri\target\release\bundle\nsis\*.exe" | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
+
+$version = (Get-Content "$root\package.json" -Raw | ConvertFrom-Json).version
+$installer = Get-Item "$root\src-tauri\target\release\bundle\nsis\STZLyrics_${version}_x64-setup.exe"
+if ($env:TAURI_SIGNING_PRIVATE_KEY) {
+  # What installed copies read to learn about this version.
+  @{
+    version   = $version
+    pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    platforms = @{ 'windows-x86_64' = @{
+        signature = (Get-Content "$installer.sig" -Raw).Trim()
+        url       = "https://github.com/starzynhobr/stzlyrics-python/releases/download/v$version/$($installer.Name)"
+      } }
+  } | ConvertTo-Json -Depth 4 | Set-Content "$($installer.DirectoryName)\latest.json"
+}
+$installer | Select-Object Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }

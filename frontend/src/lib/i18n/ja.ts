@@ -29,6 +29,10 @@ export const ja: typeof pt = {
   saved: '保存しました', live: '変更はすぐに反映されます', undo: '元に戻す', close: '閉じる', minimize: '最小化',
   nothing: '再生中の曲はありません', nothingHint: '曲を再生するとここに歌詞が表示されます', sections: 'セクション', preview: 'デスクトップのプレビュー', adjust: '設定',
   words: ['街', 'じゅうに', '歌声', 'が', '響く'],
+  update: {
+    version: 'バージョン', to: (version) => `${version} に更新`, check: '更新を確認', latest: '最新バージョンです', checking: '確認しています',
+    downloading: 'ダウンロード中', failed: '更新できませんでした。しばらくしてからもう一度お試しください', hint: '新しいバージョンが出るとお知らせします', restarts: 'アプリは自動的に閉じて、開き直します',
+  },
   tray: { settings: '設定', toggle: '歌詞の表示切り替え', quit: '終了' },
   fatal: (detail) => `歌詞サービスを起動できませんでした${detail ? `：${detail}` : ''}`,
 }

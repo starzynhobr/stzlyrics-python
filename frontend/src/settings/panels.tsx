@@ -5,12 +5,14 @@ import { strings } from '../lib/i18n'
 import { isOnTop, MODE_ORDER, MODES, placeOf } from '../lib/modes'
 import { accentOf, clearCache, type State } from '../lib/store'
 import { LANGUAGES, type Language, type Settings } from '../lib/types'
+import type { Updates } from '../lib/update'
 import { Choice, Heading, Select, Slider, Toggle } from './controls'
 
 export interface PanelProps {
   state: State
   settings: Settings
   t: ReturnType<typeof strings>
+  updates: Updates
   change: (patch: Partial<Settings>) => void
 }
 
@@ -152,7 +154,25 @@ export function RhythmPanel({ settings, t, change }: PanelProps) {
   )
 }
 
-export function AppPanel({ state, settings, t, change }: PanelProps) {
+function UpdateRow({ t, updates }: Pick<PanelProps, 't' | 'updates'>) {
+  const { current, next, status, progress } = updates
+  const percent = `${Math.round(progress * 100)}%`
+  const downloading = status === 'downloading'
+  const hint = status === 'idle' ? (next ? t.update.restarts : t.update.hint) : downloading ? t.update.restarts : t.update[status]
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t-2 border-ink pt-4">
+      <div className="flex-[1_1_180px]">
+        <div className="font-semibold">{t.update.version} {current}</div>
+        <div role="status" className="text-sm">{hint}</div>
+      </div>
+      <button disabled={downloading || status === 'checking'} onClick={next ? updates.install : updates.check} className="hoverable min-h-12 bg-ink px-4 font-semibold text-paper disabled:opacity-60">
+        {downloading ? `${t.update.downloading} ${percent}` : next ? t.update.to(next) : t.update.check}
+      </button>
+    </div>
+  )
+}
+
+export function AppPanel({ state, settings, t, updates, change }: PanelProps) {
   const [boot, setBoot] = useState(false)
   const [asking, setAsking] = useState(false)
   // A development build must not register itself to start with Windows.
@@ -181,6 +201,7 @@ export function AppPanel({ state, settings, t, change }: PanelProps) {
           </button>
           {asking && <button className="hoverable h-12 px-3.5 font-semibold" onClick={() => setAsking(false)}>{t.keep}</button>}
         </div>
+        {updates.enabled && <UpdateRow t={t} updates={updates} />}
       </div>
     </>
   )

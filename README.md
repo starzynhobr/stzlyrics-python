@@ -49,6 +49,22 @@ npm run release
 
 O instalador sai em `src-tauri/target/release/bundle/nsis`.
 
+## Publicar uma versão
+
+O app procura versões novas no GitHub Releases ao abrir e a cada 6 horas. Para publicar uma, mude a versão (cria o commit e a tag) e envie:
+
+```powershell
+npm version 2.0.0
+```
+
+```powershell
+git push --follow-tags
+```
+
+O GitHub Actions testa, gera o instalador, assina e publica. Versões com sufixo, como `2.1.0-beta.1`, saem como pré-lançamento e não são oferecidas a quem já tem o app.
+
+A assinatura usa a secret `TAURI_SIGNING_PRIVATE_KEY`. No PC, `npm run release` usa `~/.tauri/stzlyrics.key` se existir. Se a chave se perder, crie outra e troque a `pubkey` em `src-tauri/tauri.conf.json`; quem já tem o app instala a versão seguinte à mão.
+
 ## Licenças
 
 As fontes em `frontend/src/assets/fonts` usam a SIL Open Font License; os textos estão na mesma pasta.

@@ -14,6 +14,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, RunEvent, State, WindowEvent,
 };
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -124,7 +125,40 @@ fn open_settings(app: &AppHandle) {
     }
 }
 
+/// The newer version found by the last check.
+#[derive(Default)]
+struct Found(Mutex<Option<Update>>);
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
+    let handle = app.clone();
+    let updater = app
+        .updater_builder()
+        // The installer replaces the backend's files, so it has to be gone first.
+        .on_before_exit(move || handle.state::<Backend>().stop())
+        .build()
+        .map_err(|error| error.to_string())?;
+    let update = updater.check().await.map_err(|error| error.to_string())?;
+    let version = update.as_ref().map(|update| update.version.clone());
+    *app.state::<Found>().0.lock().unwrap() = update;
+    Ok(version)
+}
+
+/// Downloads, verifies and runs the installer, which closes the app and opens the new version.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    let update = app.state::<Found>().0.lock().unwrap().clone().ok_or("no update")?;
+    let mut done = 0;
+    let progress = |chunk: usize, total: Option<u64>| {
+        done += chunk as u64;
+        let _ = app.emit_to("settings", "update-progress", total.map(|total| done as f64 / total as f64));
+    };
+    update.download_and_install(progress, || {}).await.map_err(|error| error.to_string())
+}
+
 struct TrayItems {
+    menu: Menu<tauri::Wry>,
+    update: MenuItem<tauri::Wry>,
     settings: MenuItem<tauri::Wry>,
     toggle: MenuItem<tauri::Wry>,
     reload: MenuItem<tauri::Wry>,
@@ -141,6 +175,20 @@ fn update_tray(
     items.quit.set_text(quit)
 }
 
+/// Shows the update entry on top of the tray menu, or takes it away.
+#[tauri::command]
+fn update_notice(items: State<TrayItems>, label: Option<String>) -> tauri::Result<()> {
+    let shown = items.menu.get("update").is_some();
+    match label {
+        Some(label) => {
+            items.update.set_text(label)?;
+            if shown { Ok(()) } else { items.menu.prepend(&items.update) }
+        }
+        None if shown => items.menu.remove(&items.update),
+        None => Ok(()),
+    }
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let item = |id| MenuItem::with_id(app, id, "…", true, None::<&str>);
     let settings = item("settings")?;
@@ -149,7 +197,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let quit = item("quit")?;
     let line = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&settings, &toggle, &reload, &line, &quit])?;
-    app.manage(TrayItems { settings, toggle, reload, quit });
+    app.manage(TrayItems { menu: menu.clone(), update: item("update")?, settings, toggle, reload, quit });
     TrayIconBuilder::new()
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("STZLyrics")
@@ -159,6 +207,9 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
             "settings" => open_settings(app),
             "quit" => app.exit(0),
             other => {
+                if other == "update" {
+                    open_settings(app); // shows the progress
+                }
                 let _ = app.emit("tray", other);
             }
         })
@@ -175,8 +226,10 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| open_settings(app)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Backend::default())
-        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, update_tray])
+        .manage(Found::default())
+        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, update_tray, check_update, install_update, update_notice])
         .setup(|app| {
             build_tray(app.handle())?;
             run_backend(app.handle().clone());

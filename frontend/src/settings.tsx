@@ -8,6 +8,7 @@ import { APP_NAME, strings } from './lib/i18n'
 import { fontsReady } from './lib/measure'
 import { accentOf, connect, getState, reloadLyrics, shadeOf, updateSettings, useStore } from './lib/store'
 import type { Settings } from './lib/types'
+import { useUpdates } from './lib/update'
 import './settings.css'
 import { AppPanel, ColorsPanel, PlacePanel, RhythmPanel, StylePanel } from './settings/panels'
 import { Preview } from './settings/Preview'
@@ -50,6 +51,7 @@ function App() {
   const [open, setOpen] = useState(!desktop)
   const { change, undo, canUndo } = useHistory()
   const ready = Boolean(settings)
+  const updates = useUpdates(settings && strings(settings.language))
 
   useEffect(() => {
     if (!desktop) return
@@ -74,6 +76,9 @@ function App() {
         <svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor" aria-hidden className="pointer-events-none"><path d="M0 3h20v5H0zM6 11h20v5H6zM0 19h14v5H0z" /></svg>
         <h1 className="pointer-events-none font-semibold">{APP_NAME}</h1>
         <span role="status" className="pointer-events-none ml-auto text-[15px] max-sm:hidden">{canUndo ? t.saved : t.live}</span>
+        {updates.next && (
+          <button className="hoverable min-h-9 bg-ink px-3.5 font-semibold text-paper disabled:opacity-60" disabled={updates.status === 'downloading'} onClick={() => { setTab('app'); updates.install() }}>{t.update.to(updates.next)}</button>
+        )}
         <button className="hoverable h-11 px-3.5 font-semibold disabled:opacity-60 max-sm:ml-auto" onClick={undo} disabled={!canUndo}>{t.undo}</button>
         {desktop && (
           <>
@@ -104,7 +109,7 @@ function App() {
               <button key={key} aria-current={tab === key} onClick={() => setTab(key)} className={`hoverable min-h-11 px-2 text-[17px] font-semibold ${tab === key ? 'bg-ink text-paper' : ''}`}>{t.tabs[key]}</button>
             ))}
           </nav>
-          <Panel state={state} settings={settings} t={t} change={change} />
+          <Panel state={state} settings={settings} t={t} updates={updates} change={change} />
         </section>
       </main>
     </div>
