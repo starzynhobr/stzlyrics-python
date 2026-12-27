@@ -50,6 +50,8 @@ jobs:
           if (-not (Test-Path src-tauri/target/release/bundle/nsis/latest.json)) { throw 'The build was not signed: is the TAURI_SIGNING_PRIVATE_KEY secret set?' }
           $files = Get-ChildItem src-tauri/target/release/bundle/nsis/latest.json, "src-tauri/target/release/bundle/nsis/*$($env:GITHUB_REF_NAME.TrimStart('v'))_x64-setup.exe"
           $kind = if ($env:GITHUB_REF_NAME.Contains('-')) { '--prerelease' } else { '--latest' }
-          gh release create $env:GITHUB_REF_NAME $files.FullName --title "STZLyrics $($env:GITHUB_REF_NAME.TrimStart('v'))" --generate-notes --verify-tag $kind
+          $written = "docs/releases/$env:GITHUB_REF_NAME.md"
+          $notes = if (Test-Path $written) { '--notes-file', $written } else { , '--generate-notes' }
+          gh release create $env:GITHUB_REF_NAME $files.FullName --title "STZLyrics $($env:GITHUB_REF_NAME.TrimStart('v'))" @notes --verify-tag $kind
         env:
           GH_TOKEN: ${{ github.token }}

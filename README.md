@@ -2,7 +2,7 @@
 
 Letra sincronizada na área de trabalho do Windows, palavra por palavra, para qualquer player que apareça nos controles de mídia do sistema (Spotify, navegador e outros). As letras vêm do [LRCLib](https://lrclib.net).
 
-> Versão 2, em desenvolvimento. A versão 1, em Python e Qt, continua na `main`.
+> Versão 2, refeita com Tauri, React e Python. A versão 1, em Python e Qt, terminou na 1.3.0.
 
 ## Como é feito
 
@@ -60,6 +60,8 @@ npm version 2.0.0
 ```powershell
 git push --follow-tags
 ```
+
+Se existir `docs/releases/v2.0.0.md`, ele vira as notas da versão; o site lê os destaques em negrito de cada idioma.
 
 O GitHub Actions testa, gera o instalador, assina e publica. Versões com sufixo, como `2.1.0-beta.1`, saem como pré-lançamento e não são oferecidas a quem já tem o app.
 
