@@ -32,6 +32,7 @@ class CacheEntry:
     fetched_at: str
     artist: str = ""
     title: str = ""
+    duration: float = 0.0  # of the recording the lyrics were chosen for; 0 when unknown
 
     @classmethod
     def from_dict(cls, key: str, raw: dict[str, Any]) -> "CacheEntry":
@@ -44,6 +45,7 @@ class CacheEntry:
             fetched_at=str(raw.get("fetched_at", raw.get("fetchedAt", _utc_now_iso()))),
             artist=str(raw.get("artist", "")),
             title=str(raw.get("title", "")),
+            duration=float(raw.get("duration") or 0.0),
         )
 
     def to_index_dict(self) -> dict[str, Any]:
@@ -55,6 +57,7 @@ class CacheEntry:
             "fetchedAt": self.fetched_at,
             "artist": self.artist,
             "title": self.title,
+            "duration": self.duration,
         }
 
 
@@ -141,7 +144,7 @@ class LyricsCache:
             self._save_index()
             return CachedLyrics(key=key, content=content, is_synced=entry.is_synced, entry=entry)
 
-    def put(self, key: str, content: str, is_synced: bool, artist: str = "", title: str = "") -> None:
+    def put(self, key: str, content: str, is_synced: bool, artist: str = "", title: str = "", duration: float = 0.0) -> None:
         file_name = self._build_file_name(key, is_synced=is_synced)
         file_path = self.cache_dir / file_name
 
@@ -158,6 +161,7 @@ class LyricsCache:
                 fetched_at=now,
                 artist=artist,
                 title=title,
+                duration=duration,
             )
             self._evict_if_needed()
             self._save_index()

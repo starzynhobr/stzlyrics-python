@@ -1,12 +1,15 @@
 import { Fragment, memo, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { compose, composeTitle, plan, shortTitle, STAGE, voiceFor, type Item, type Poster, type Voice } from '../lib/compose'
 import { baselineOf, family, measureText, measureWord } from '../lib/measure'
-import { timedWords, type TimedWord } from '../lib/timing'
+import { splitWords, timedWords, type TimedWord } from '../lib/timing'
 import type { SceneProps } from './Scene'
-import type { Now } from './useLine'
+import { hasNoLyrics, type Now } from './useLine'
 
 const ENTER = 0.34
 const TITLE_GAP = 3
+/** The song card leaves room for the artist below. */
+const CARD_SCALE = 0.82
+const CARD_LIFT = 44
 
 function wordStyle(item: Item, voice: Voice): CSSProperties {
   return {
@@ -150,6 +153,28 @@ function TitleCard({ song, voice, now, shade }: SceneProps & { voice: Voice; now
   )
 }
 
+/** Nothing to sing along to: the song itself is the poster. */
+function SongCard({ song, voice, shade }: { song: SceneProps['song']; voice: Voice; shade: boolean }) {
+  const { words, poster, bottom } = useMemo(() => {
+    const texts = splitWords(shortTitle(song.title))
+    const words = texts.map((text, i) => ({ text, start: 0.15 + i * 0.12, next: 0.27 + i * 0.12 }))
+    const [choice] = plan([{ words: texts, gap: 0 }], song.artist, song.title)
+    const poster = compose(texts, voice, choice, measureWord)
+    const low = Math.max(poster.rule ? poster.rule.y + 22 : 0, ...poster.items.map((item) => (item.tilt === -90 ? STAGE.height / 2 + item.width / 2 : item.baseline + (item.tilt || poster.tilt ? 34 : 14))))
+    return { words, poster, bottom: Math.min(470, STAGE.height / 2 - CARD_LIFT + (low - STAGE.height / 2) * CARD_SCALE) }
+  }, [song.artist, song.title, voice])
+  const now = { until: (time: number) => time } as Now
+  return (
+    <div className="k-card" key={`${song.artist}|${song.title}`}>
+      <div className="k-poster" style={{ transform: `translateY(${-CARD_LIFT}px) scale(${CARD_SCALE})` }}>
+        <Words poster={poster} voice={voice} words={words} now={now} shade={shade} />
+      </div>
+      <div className={`k-artist k-arrive${shade ? ' shade' : ''}`} style={{ top: bottom + 26, animationDelay: `${words.at(-1)!.next + 0.1}s` }}>{song.artist}</div>
+      <div className={`k-note${shade ? ' shade' : ''}`} style={{ top: bottom + 66 }}>{song.message}</div>
+    </div>
+  )
+}
+
 export function Kinetic(props: SceneProps) {
   const { song, now, settings, playing } = props
   const shade = settings.shadow && !settings.stage
@@ -180,7 +205,7 @@ export function Kinetic(props: SceneProps) {
           </div>
         </Fragment>
       ) : (
-        song.lines.length > 0 && <TitleCard {...props} voice={voice} shade={shade} />
+        song.lines.length > 0 ? <TitleCard {...props} voice={voice} shade={shade} /> : hasNoLyrics(song) && <SongCard song={song} voice={voice} shade={shade} />
       )}
     </>
   )

@@ -14,9 +14,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable
 
-from .cache import LyricsCache, build_track_cache_key
+from .cache import CachedLyrics, LyricsCache, build_track_cache_key
 from .clock import PlaybackClock
-from .lrclib_client import LrclibClient
+from .lrclib_client import SAME_RECORDING_SECONDS, LrclibClient
 from .lyrics_sync import parse_lrc
 from .media_session import MediaSessionService, MediaState
 from .settings import Settings
@@ -66,6 +66,7 @@ class Engine:
         self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="lyrics")
         self._state = MediaState.empty()
         self._track = ""
+        self._length = 0.0  # duration the lyrics were chosen for
         self._timer: threading.Timer | None = None
         self._cancel = threading.Event()
         self._closing = False
@@ -127,7 +128,7 @@ class Engine:
             self.clock.apply_state(state)
             track = build_track_cache_key(state.artist, state.title)
             if track != self._track and state.artist.strip() and state.title.strip():
-                self._track = track
+                self._track, self._length = track, state.duration_seconds
                 self._emit(
                     {
                         "type": "track",
@@ -139,6 +140,12 @@ class Engine:
                         },
                     }
                 )
+                self._emit({"type": "lyrics", "status": "loading", "lines": []})
+                self._forget_fetch()
+                self._later(TRACK_SETTLE_SECONDS, True)
+            elif track == self._track and abs(state.duration_seconds - self._length) > SAME_RECORDING_SECONDS:
+                # The length arrives after the title, or another version of the same song came on.
+                self._length = state.duration_seconds
                 self._emit({"type": "lyrics", "status": "loading", "lines": []})
                 self._forget_fetch()
                 self._later(TRACK_SETTLE_SECONDS, True)
@@ -201,8 +208,10 @@ class Engine:
                 return
             cached = self.cache.get(track) if use_cache else None
             if cached is not None:
-                self._show(cached.content, cached.is_synced)
-                return
+                known, length = cached.entry.duration, state.duration_seconds
+                if length <= 0 or (known > 0 and abs(known - length) <= SAME_RECORDING_SECONDS):
+                    self._show(cached.content, cached.is_synced)
+                    return
             self._cancel = threading.Event()
             self._pool.submit(self._search, track, state, self._cancel)
 
@@ -218,16 +227,23 @@ class Engine:
             if cancel.is_set() or track != self._track:
                 return
             if result.found:
-                self.cache.put(track, result.lyrics_text, result.is_synced, artist=state.artist, title=state.title)
+                self.cache.put(track, result.lyrics_text, result.is_synced, state.artist, state.title, state.duration_seconds)
                 self._send_cache()
                 self._show(result.lyrics_text, result.is_synced)
             elif self._last["lyrics"]["lines"]:
                 return  # a failed reload keeps what is already showing
+            elif result.transient_error and (cached := self._saved_without_length(track)):
+                self._show(cached.content, cached.is_synced)
             elif result.transient_error:
                 self._emit({"type": "lyrics", "status": "offline", "lines": []})
                 self._later(RETRY_SECONDS, True)
             else:
                 self._emit({"type": "lyrics", "status": "missing", "lines": []})
+
+    def _saved_without_length(self, track: str) -> CachedLyrics | None:
+        """Lyrics saved by older versions, unchecked but better than nothing while offline."""
+        cached = self.cache.get(track)
+        return cached if cached is not None and cached.entry.duration <= 0 else None
 
     def _show(self, text: str, synced: bool) -> None:
         lines = lyrics_payload(text, synced)

@@ -156,3 +156,29 @@ def test_process_speaks_json_and_ends_with_stdin(tmp_path):
     messages = [json.loads(line) for line in process.stdout.splitlines()]
     assert process.returncode == 0
     assert any(m["type"] == "settings" and m["settings"]["size"] == 120 for m in messages)
+
+
+def test_lyrics_are_looked_up_again_when_the_length_changes(make):
+    engine, sent = make(found(), LrclibResult(found=True, lyrics_text="plain words", is_synced=False))
+    engine.on_state(playing())
+    wait_for(sent, "synced")
+    longer = playing()
+    longer.duration_seconds = 301.0  # another version under the same name
+    engine.on_state(longer)
+    assert wait_for(sent, "unsynced")["lines"] == []
+    assert engine.client.calls == 2
+    engine.on_state(longer)
+    assert engine.client.calls == 2
+
+
+def test_lyrics_saved_without_a_length_are_checked_once_and_still_work_offline(make):
+    engine, sent = make(LrclibResult(found=False, transient_error=True), found())
+    engine.cache.put("artist - song", LRC, True)
+    engine.on_state(playing())
+    wait_for(sent, "synced")
+    assert engine.client.calls == 1
+    sent.clear()
+    engine.on_state(playing(title="Other"))
+    wait_for(sent, "synced")
+    engine._fetch(use_cache=True)
+    assert engine.client.calls == 2  # the second song came from the cache this time

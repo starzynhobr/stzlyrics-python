@@ -20,6 +20,12 @@ logger = logging.getLogger("stzlyrics.lrclib")
 
 # Releases of the same recording differ by a few seconds of silence.
 SAME_RECORDING_SECONDS = 4.0
+# Beyond this it is another recording, and its timing would run away from the voice.
+OTHER_RECORDING_SECONDS = 10.0
+_VERSION_WORDS = re.compile(
+    r"\b(live|acoustic|remix|demo|edit|unplugged|instrumental|karaoke|sped|slowed|nightcore|orchestral|(?:19|20)\d\d)\b"
+)
+_VERSION_WORDS_ABROAD = {"ao vivo": "live", "en vivo": "live", "dal vivo": "live", "acustico": "acoustic", "acustica": "acoustic"}
 
 OUTCOME_SUCCESS_SYNCED = "SUCCESS_SYNCED"
 OUTCOME_SUCCESS_NO_SYNCED = "SUCCESS_NO_SYNCED"
@@ -45,6 +51,41 @@ def is_likely_match(a: str, b: str) -> bool:
     if a == b:
         return True
     return a in b or b in a
+
+
+def version_of(title: str) -> frozenset[str]:
+    """What sets a version apart from others of the same song. A remaster keeps the timing of the original."""
+    text = normalize_for_match(title)
+    for words, english in _VERSION_WORDS_ABROAD.items():
+        text = text.replace(words, english)
+    found = set(_VERSION_WORDS.findall(text))
+    return frozenset(word for word in found if not (word.isdigit() and "remaster" in text))
+
+
+def base_title(title: str) -> str:
+    """The title without credits or version: "Song - (2017 Version)" is "Song"."""
+    short = re.sub(r"\s*[(\[][^)\]]*[)\]]", "", title)
+    short = re.sub(r"\s+-(\s.*)?$", "", short).strip()
+    return short or title
+
+
+def timing_fits(raw: dict[str, Any], title: str, duration_seconds: float) -> bool:
+    """Whether synced lyrics were timed for this recording and not for another version of the song."""
+    synced = raw.get("syncedLyrics")
+    if not isinstance(synced, str) or not synced.strip():
+        return False
+    if not version_of(title) <= version_of(str(raw.get("trackName", ""))):
+        return False
+    try:
+        duration = float(raw.get("duration") or 0.0)
+    except (TypeError, ValueError):
+        duration = 0.0
+    if duration_seconds <= 0:
+        return True
+    if duration > 0 and abs(duration - duration_seconds) > OTHER_RECORDING_SECONDS:
+        return False
+    stamps = [int(m) * 60 + float(s) for m, s in re.findall(r"\[(\d+):(\d+(?:\.\d+)?)\]", synced)]
+    return not stamps or max(stamps) <= duration_seconds + 1.0
 
 
 @dataclass(slots=True)
@@ -154,6 +195,8 @@ class LrclibClient:
                         outcome=OUTCOME_FAIL_PERMANENT,
                     )
                 result = self._select_best(payload, artist, title, duration_seconds)
+                if not result.is_synced and base_title(title) != title:
+                    result = self._search_other_titles(artist, title, duration_seconds, effective_timeout) or result
                 result.attempts = attempt_number
                 logger.info(
                     "LRCLib search done outcome=%s found=%s synced=%s attempts=%s elapsed_ms=%s",
@@ -231,6 +274,20 @@ class LrclibClient:
             outcome=OUTCOME_FAIL_TRANSIENT_NETWORK if transient_error else OUTCOME_FAIL_PERMANENT,
         )
 
+    def _search_other_titles(
+        self, artist: str, title: str, duration_seconds: float, timeout: tuple[float, float]
+    ) -> LrclibResult | None:
+        """The same recording is often filed under another spelling of its version. Only synced lyrics are worth it."""
+        try:
+            params = {"artist_name": artist, "track_name": base_title(title)}
+            response = self.session.get(self.SEARCH_URL, params=params, timeout=timeout)
+            response.raise_for_status()
+            result = self._select_best(response.json(), artist, title, duration_seconds)
+        except Exception as exc:
+            logger.info("LRCLib second search failed: %s", type(exc).__name__)
+            return None
+        return result if result.is_synced else None
+
     def _classify_error(self, exc: Exception) -> tuple[str, str, bool]:
         if isinstance(exc, requests.HTTPError):
             status = getattr(getattr(exc, "response", None), "status_code", None)
@@ -271,7 +328,8 @@ class LrclibClient:
                 difference = abs(float(raw.get("duration") or 0.0) - duration_seconds) if duration_seconds > 0 else 0.0
             except (TypeError, ValueError):
                 difference = 999.0
-            return score, difference <= SAME_RECORDING_SECONDS, bool(raw.get("hasWordSync")), -difference
+            same_version = version_of(str(raw.get("trackName", ""))) == version_of(title)
+            return score, same_version, difference <= SAME_RECORDING_SECONDS, bool(raw.get("hasWordSync")), -difference
 
         for raw in items:
             if not isinstance(raw, dict):
@@ -284,10 +342,9 @@ class LrclibClient:
             if score <= 0:
                 continue
 
-            synced = raw.get("syncedLyrics")
             plain = raw.get("plainLyrics")
 
-            if isinstance(synced, str) and synced.strip():
+            if timing_fits(raw, title, duration_seconds):
                 key = rank(raw, score)
                 if best_synced is None or key > best_synced[0]:
                     best_synced = (key, raw)
@@ -301,7 +358,7 @@ class LrclibClient:
             # Lua behavior fallback: prefer first item if no decent string match.
             for raw in items:
                 if isinstance(raw, dict):
-                    if isinstance(raw.get("syncedLyrics"), str) and str(raw.get("syncedLyrics")).strip():
+                    if timing_fits(raw, title, duration_seconds):
                         chosen = raw
                         break
             if chosen is None:
@@ -314,7 +371,7 @@ class LrclibClient:
             logger.info("LRCLib best match not found after scoring/fallback")
             return LrclibResult(found=False, message="Letra não encontrada", outcome=OUTCOME_FAIL_PERMANENT)
 
-        synced_lyrics = chosen.get("syncedLyrics")
+        synced_lyrics = chosen.get("syncedLyrics") if timing_fits(chosen, title, duration_seconds) else None
         plain_lyrics = chosen.get("plainLyrics")
         chosen_artist = str(chosen.get("artistName", artist))
         chosen_title = str(chosen.get("trackName", title))

@@ -510,6 +510,7 @@ export function shortTitle(title: string): string {
   const short = title
     .replace(/\s*[([](?:feat|ft|with|remaster|\d{4} remaster)[^)\]]*[)\]]/gi, '')
     .replace(/\s+-\s+(?:\d{4}\s+)?remaster.*$/i, '')
+    .replace(/\s*(?:-\s*)?[([]?\b\d{4} (?:version|mix)\b[)\]]?\s*$/i, '')
     .trim()
   return short || title
 }

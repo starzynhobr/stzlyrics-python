@@ -108,6 +108,8 @@ describe('compose', () => {
     expect(crc32('123456789')).toBe(0xcbf43926)
     expect(shortTitle('And We Run (feat. Xzibit)')).toBe('And We Run')
     expect(shortTitle('Song - Remastered 2011')).toBe('Song')
+    expect(['Song - (2017 Version)', 'Song - 2017 Version', 'Song (2017 Mix)'].map(shortTitle)).toEqual(['Song', 'Song', 'Song'])
+    expect(shortTitle('Summer of 1999')).toBe('Summer of 1999')
   })
 })
 

@@ -15,6 +15,9 @@ export interface Song {
   message: string
 }
 
+/** A song is on, but there is nothing in time with it to show. */
+export const hasNoLyrics = (song: Song) => Boolean(song.title && song.message && !song.lines.length)
+
 export interface Now {
   /** -1 before the first line. */
   index: number
