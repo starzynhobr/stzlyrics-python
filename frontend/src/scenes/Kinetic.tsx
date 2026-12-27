@@ -157,7 +157,7 @@ export function Kinetic(props: SceneProps) {
   const layouts = useMemo(() => plan(song.lines.map((line, i) => {
     const words = line.text ? timedWords(line, song.lines[i + 1]?.start ?? line.start + 5) : []
     return { words: words.map((word) => word.text), gap: Math.min(...words.slice(0, -1).map((word) => word.next - word.start)) }
-  }), `${song.artist}|${song.title}`), [song.lines, song.artist, song.title])
+  }), song.artist, song.title), [song.lines, song.artist, song.title])
   const { words, poster, last } = useMemo(() => {
     const texts = (index: number) => {
       const line = song.lines[index]

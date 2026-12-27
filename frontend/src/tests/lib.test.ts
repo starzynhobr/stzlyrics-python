@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accentFromPixels, hexToRgb, inkOn, luminance, SteadyAccent } from '../lib/accent'
 import { contrastOver, lightBehind, readableAccent, shadeOver } from '../lib/backdrop'
 import { Clock } from '../lib/clock'
-import { compose, crc32, emphasis, LAYOUT_NAMES, plan, shortTitle, STAGE, VOICES, type Measure } from '../lib/compose'
+import { compose, crc32, LAYOUT_NAMES, plan, shortTitle, STAGE, VOICES, type Measure } from '../lib/compose'
+import { emphasis, themeOf } from '../lib/emphasis'
 import { lineEnd, lineIndexAt, paceStarts, splitWords, timedWords } from '../lib/timing'
 import type { Line, Settings } from '../lib/types'
 
@@ -48,7 +49,7 @@ describe('compose', () => {
   it('keeps every word on the stage, in every layout and voice', () => {
     for (const voice of VOICES) for (const text of samples) for (let song = 0; song < 40; song++) {
       const words = text.split(' ')
-      const [choice] = plan([{ words, gap: 0.4 }], `${song}`)
+      const [choice] = plan([{ words, gap: 0.4 }], '', `${song}`)
       const { items } = compose(words, voice, choice, measure)
       const index = `${choice.name}/${choice.seed}`
       expect(items.map((i) => i.index).sort((a, b) => a - b)).toEqual(words.map((_, i) => i))
@@ -72,19 +73,35 @@ describe('compose', () => {
   it('varies the compositions of a song and never repeats one in a row', () => {
     const texts = ['You stay in my head', 'Break out now', 'I prayed that you would be gone', 'Nothing left to say tonight', 'We run into the fire']
     const lines = Array.from({ length: 60 }, (_, i) => ({ words: texts[i % texts.length].split(' '), gap: 0.35 }))
-    const names = plan(lines, 'song').map((choice) => choice.name)
+    const names = plan(lines, '', 'song').map((choice) => choice.name)
     names.slice(1).forEach((name, i) => expect(name).not.toBe(names[i]))
     expect(new Set(names).size).toBe(LAYOUT_NAMES.length)
-    expect(plan(lines, 'song').map((choice) => choice.name)).toEqual(names)
-    expect(plan(lines, 'another').map((choice) => choice.name)).not.toEqual(names)
+    expect(plan(lines, '', 'song').map((choice) => choice.name)).toEqual(names)
+    expect(plan(lines, '', 'another').map((choice) => choice.name)).not.toEqual(names)
     // Words that rush by never get the stage one at a time.
-    expect(plan(lines.map((one) => ({ ...one, gap: 0.13 })), 'song').some((choice) => choice.name === 'solo')).toBe(false)
+    expect(plan(lines.map((one) => ({ ...one, gap: 0.13 })), '', 'song').some((choice) => choice.name === 'solo')).toBe(false)
   })
 
   it('puts the colour on a meaningful word', () => {
     const pick = (text: string) => text.split(' ')[emphasis(text.split(' '))]
     expect(pick("you'll never reach the stars")).toBe('stars')
     expect(pick("you're it")).toBe("you're")
+    expect(pick('I kept the paper crown when they came around')).toBe('crown')
+    expect(pick('we were broken by the furniture')).toBe('broken')
+    expect(pick('o meu coração não quer ninguém')).toBe('coração')
+    expect(pick("je pense à l'amour maintenant")).toBe("l'amour")
+    expect(pick('das war mein Schatten gestern')).toBe('Schatten')
+    expect(pick("we're runnin' somewhere")).toBe("runnin'")
+    expect(pick('それは 夢の なかで')).toBe('夢の')
+  })
+
+  it('listens to the whole song for its theme', () => {
+    const song = ['paper lantern over water', 'paper boats and copper wire', 'paper maps in every pocket', 'paper walls', 'carry the lantern tonight', 'carry the lantern tonight']
+      .map((text) => text.split(' '))
+    const pick = (line: number, title = '') => song[line][emphasis(song[line], themeOf(song, title))]
+    expect(pick(3)).toBe('walls') // "paper" is everywhere
+    expect(pick(4)).toBe('lantern') // the chorus
+    expect(pick(1, 'Copper')).toBe('copper') // the title
   })
 
   it('matches the hash of the first version and trims credits', () => {

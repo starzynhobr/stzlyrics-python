@@ -2,6 +2,7 @@
  * Kinetic posters. Every line becomes one composition on a fixed stage; the caller
  * scales the stage. Pure geometry: text widths come from the injected `measure`.
  */
+import { emphasis, themeOf } from './emphasis'
 import { clamp } from './timing'
 
 export const STAGE = { width: 1120, height: 560 }
@@ -57,7 +58,8 @@ export interface Poster {
 
 /** Width of a word at font size 1. */
 export type Measure = (text: string, voice: Voice, small: boolean) => number
-type Layout = (words: string[], voice: Voice, seed: number, measure: Measure) => Poster
+/** `key` is the word that carries the colour. */
+type Layout = (words: string[], voice: Voice, seed: number, measure: Measure, key: number) => Poster
 
 const GAP = 0.26
 
@@ -74,31 +76,6 @@ export function crc32(text: string): number {
 
 const letters = (word: string) => (word.match(/[\p{L}\p{N}]/gu) ?? []).length
 const isConnector = (word: string) => letters(word) <= 3 && word.codePointAt(0)! < 0x2e80
-
-/** Function words never carry the colour while the line has something stronger. */
-const WEAK = new Set(
-  `all and are but can for get got had has her him his how its let not now off our out she the too was who why yes yet you
-  about after again been before being could did does doesn't don't didn't down ever every from have haven't into it'll i'll
-  i've i'm just like make more much only over should than that that's them then there these they they're this those through
-  till until upon very wasn't we'll we're we've were what when where which while will with without won't would you'd you'll
-  you're you've your isn't it's can't
-  aquela aquele assim até com como das depois dela dele dos ela ele eles entre era essa esse esta este eu foi isso isto já
-  mais mas mesmo meu minha muito nas nem nos não nossa nosso onde para pela pelo por porque pra quando quem que sem seu
-  sobre sua só também tem todo toda tudo uma você vocês
-  cuando desde donde ella ellos hasta pero según también una`.split(/\s+/),
-)
-
-/** The strongest word carries the colour: meaningful first, then longest, then latest. */
-export function emphasis(words: string[]): number {
-  let best = 0
-  let score = -1
-  words.forEach((word, index) => {
-    const bare = word.toLowerCase().replaceAll('’', "'").replace(/^[.,;:!?"()[\]\-…]+|[.,;:!?"()[\]\-…]+$/g, '')
-    const strength = (bare.length > 2 && !WEAK.has(bare) ? 1000 : 0) + letters(bare)
-    if (strength >= score) [best, score] = [index, strength]
-  })
-  return best
-}
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 const rowWidth = (widths: number[], gap: number) => sum(widths) + gap * (widths.length - 1)
@@ -133,10 +110,9 @@ const item = (part: Partial<Item> & Pick<Item, 'index' | 'text' | 'x' | 'baselin
 })
 
 /** Flush-left slab; a colour block reveals the key word and a rule closes the line. */
-const block: Layout = (words, voice, seed, measure) => {
+const block: Layout = (words, voice, seed, measure, key) => {
   const widths = words.map((word) => measure(word, voice, false))
   const { px, rows } = fitRows(widths, GAP, voice.leading, STAGE.width - 150, STAGE.height - 130, 190)
-  const key = emphasis(words)
   const widest = Math.max(...rows.map((row) => rowWidth(row.map((i) => widths[i]), GAP))) * px
   const left = seed % 2 ? 75 : (STAGE.width - widest) / 2
   const pitch = px * voice.leading
@@ -157,8 +133,7 @@ const block: Layout = (words, voice, seed, measure) => {
 }
 
 /** Centred rows of heavy words with small connectors tucked between them. */
-const mixed: Layout = (words, voice, seed, measure) => {
-  const key = emphasis(words)
+const mixed: Layout = (words, voice, seed, measure, key) => {
   const small = words.map((word, i) => isConnector(word) && i !== key)
   const units = words.map((word, i) => measure(word, voice, small[i]) * (small[i] ? 0.46 : 1))
   const gap = 0.24
@@ -183,8 +158,7 @@ const mixed: Layout = (words, voice, seed, measure) => {
 }
 
 /** Words step down the diagonal and grow towards the end. */
-const stairs: Layout = (words, voice, seed, measure) => {
-  const key = emphasis(words)
+const stairs: Layout = (words, voice, seed, measure, key) => {
   const last = Math.max(1, words.length - 1)
   const sizes = words.map((_, i) => 92 + 62 * (i / last))
   const widths = words.map((word) => measure(word, voice, false))
@@ -203,8 +177,7 @@ const stairs: Layout = (words, voice, seed, measure) => {
 }
 
 /** One word per row: strong words are huge, connectors small and spaced between them. */
-const stack: Layout = (words, voice, seed, measure) => {
-  const key = emphasis(words)
+const stack: Layout = (words, voice, seed, measure, key) => {
   const small = words.map((word, i) => isConnector(word) && i !== key)
   const units: number[] = small.map((flag) => (flag ? 0.5 : 1))
   const widths = words.map((word, i) => measure(word, voice, small[i]) * (small[i] ? 0.34 : 1))
@@ -254,10 +227,9 @@ const hero: Layout = (words, voice, _seed, measure) => {
 }
 
 /** A single row with outlined repeats above and below. */
-const echo: Layout = (words, voice, _seed, measure) => {
+const echo: Layout = (words, voice, _seed, measure, key) => {
   const widths = words.map((word) => measure(word, voice, false))
   const px = Math.min(168, (STAGE.width - 110) / rowWidth(widths, GAP))
-  const key = emphasis(words)
   let x = (STAGE.width - rowWidth(widths, GAP) * px) / 2
   return {
     items: words.map((text, i) => {
@@ -270,7 +242,7 @@ const echo: Layout = (words, voice, _seed, measure) => {
 }
 
 /** Every row stretched to the same width, so its size follows its length. */
-const justified: Layout = (words, voice, seed, measure) => {
+const justified: Layout = (words, voice, seed, measure, key) => {
   const [W, H] = [STAGE.width - 170, STAGE.height - 80]
   const widths = words.map((word) => measure(word, voice, false))
   const total = rowWidth(widths, GAP)
@@ -284,7 +256,6 @@ const justified: Layout = (words, voice, seed, measure) => {
     const score = Math.min(...sizes) * scale
     if (score > best.score) best = { score, scale, rows, sizes }
   }
-  const key = emphasis(words)
   let y = (STAGE.height - sum(best.sizes) * best.scale * voice.leading) / 2
   return {
     items: best.rows.flatMap((row, number) => {
@@ -302,11 +273,10 @@ const justified: Layout = (words, voice, seed, measure) => {
 }
 
 /** Dark type on tilted strips of colour. */
-const tape: Layout = (words, voice, seed, measure) => {
+const tape: Layout = (words, voice, seed, measure, key) => {
   const widths = words.map((word) => measure(word, voice, false))
   const leading = 1.2
   const { px, rows } = fitRows(widths, GAP, leading, STAGE.width - 240, STAGE.height - 170, 140)
-  const key = emphasis(words)
   const top = (STAGE.height - px * leading * rows.length) / 2
   const side = seed % 2 ? 1 : -1
   return {
@@ -324,9 +294,8 @@ const tape: Layout = (words, voice, seed, measure) => {
 }
 
 /** The stage holds a single word, replaced by the next. */
-const solo: Layout = (words, voice, seed, measure) => {
+const solo: Layout = (words, voice, seed, measure, key) => {
   const moves: Move[] = ['slam', 'flip', 'stretch', 'letters', 'blur']
-  const key = emphasis(words)
   return {
     solo: true,
     items: words.map((text, i) => {
@@ -341,16 +310,15 @@ const solo: Layout = (words, voice, seed, measure) => {
 }
 
 /** The word that can stand on its side: strong, and first or last so the line still reads in order. */
-function pillarOf(words: string[]): number {
-  const key = emphasis(words)
+function pillarOf(words: string[], key: number): number {
   const last = words.length - 1
   if (key === 0 || key === last) return key
   return letters(words[0]) > letters(words[last]) ? 0 : last
 }
 
 /** One word stands on its side, as tall as the stage; the rest is set against it. */
-const pillar: Layout = (words, voice, seed, measure) => {
-  const side = pillarOf(words)
+const pillar: Layout = (words, voice, seed, measure, key) => {
+  const side = pillarOf(words, key)
   const widths = words.map((word) => measure(word, voice, false))
   const tall = Math.min(210, (STAGE.height - 70) / widths[side])
   const rest = words.map((_, i) => i).filter((i) => i !== side)
@@ -360,7 +328,6 @@ const pillar: Layout = (words, voice, seed, measure) => {
   const left = (STAGE.width - widest - tall - 34) / 2
   const middle = side === 0 ? left + tall / 2 : left + widest + 34 + tall / 2
   const top = (STAGE.height - px * voice.leading * rows.length) / 2
-  const key = emphasis(words)
   const items = rows.flatMap((row, number) => {
     const long = rowWidth(row.map((n) => widths[rest[n]]), GAP) * px
     let x = side === 0 ? left + tall + 34 : left + widest - long
@@ -381,10 +348,9 @@ const pillar: Layout = (words, voice, seed, measure) => {
 }
 
 /** Words ride a curve. */
-const arc: Layout = (words, voice, seed, measure) => {
+const arc: Layout = (words, voice, seed, measure, key) => {
   const widths = words.map((word) => measure(word, voice, false))
   const px = Math.min(150, (STAGE.width - 210) / rowWidth(widths, GAP))
-  const key = emphasis(words)
   const radius = 1050
   const way = seed % 2 ? -1 : 1
   const angles: number[] = []
@@ -404,10 +370,9 @@ const arc: Layout = (words, voice, seed, measure) => {
 }
 
 /** Two halves come in from opposite sides and stop across from each other. */
-const duel: Layout = (words, voice, seed, measure) => {
+const duel: Layout = (words, voice, seed, measure, key) => {
   const widths = words.map((word) => measure(word, voice, false))
   const half = Math.ceil(words.length / 2)
-  const key = emphasis(words)
   const room = (STAGE.height - 100) / 2
   const parts = [[0, half], [half, words.length]].map(([from, to]) => ({ from, ...fitRows(widths.slice(from, to), GAP, voice.leading, STAGE.width - 300, room, 165) }))
   const heights = parts.map(({ px, rows }) => px * rows.length * voice.leading)
@@ -433,8 +398,7 @@ const duel: Layout = (words, voice, seed, measure) => {
 }
 
 /** A whispered line around one large word. */
-const core: Layout = (words, voice, _seed, measure) => {
-  const key = emphasis(words)
+const core: Layout = (words, voice, _seed, measure, key) => {
   const indices = words.map((_, i) => i)
   const quiet = [indices.slice(0, key), indices.slice(key + 1)].map((part) => {
     const widths = part.map((i) => measure(words[i], voice, true))
@@ -467,7 +431,7 @@ export const LAYOUT_NAMES = Object.keys(LAYOUTS) as LayoutName[]
 const SOLO_SECONDS = 0.26
 
 /** Whether the words suit a composition; `gap` is the shortest time between two of them. */
-function suits(name: LayoutName, words: string[], gap: number): boolean {
+function suits(name: LayoutName, words: string[], gap: number, key: number): boolean {
   const count = words.length
   const size = sum(words.map((word) => [...word].length))
   const last = words[count - 1]
@@ -476,14 +440,14 @@ function suits(name: LayoutName, words: string[], gap: number): boolean {
     case 'justified': return size <= 60
     case 'stack': return count >= 2 && count <= 5
     case 'mixed': return count >= 4
-    case 'hero': return count >= 3 && count <= 8 && !isConnector(last) && last.length <= 9
+    case 'hero': return key === count - 1 && count >= 3 && count <= 8 && !isConnector(last) && last.length <= 9
     case 'echo': case 'stairs': return count >= 3 && count <= 5
     case 'tape': return count >= 2 && size <= 46
     case 'solo': return count >= 2 && count <= 7 && gap >= SOLO_SECONDS && Math.max(...words.map((word) => word.length)) <= 12
-    case 'pillar': return count >= 3 && size <= 44 && letters(words[pillarOf(words)]) >= 4
+    case 'pillar': return count >= 3 && size <= 44 && letters(words[pillarOf(words, key)]) >= 4
     case 'arc': return count >= 3 && count <= 6 && size <= 21
     case 'duel': return count >= 4 && size <= 60
-    case 'core': return count >= 3 && size <= 60 && letters(words[emphasis(words)]) >= 3
+    case 'core': return count >= 3 && size <= 60 && letters(words[key]) >= 3
   }
 }
 
@@ -491,6 +455,8 @@ export interface Choice {
   name: LayoutName
   /** Picks the variation of the composition. */
   seed: number
+  /** The word that carries the colour. */
+  key: number
 }
 
 /**
@@ -498,23 +464,26 @@ export interface Choice {
  * mixed in, and neighbours always differ when the words allow it. The same song always gets
  * the same sequence, so seeking never reshuffles it.
  */
-export function plan(lines: { words: string[]; gap: number }[], song: string): Choice[] {
+export function plan(lines: { words: string[]; gap: number }[], artist: string, title: string): Choice[] {
+  const song = `${artist}|${title}`
+  const theme = themeOf(lines.map((line) => line.words), shortTitle(title))
   const used = new Map<LayoutName, number>()
   let previous: LayoutName | null = null
   return lines.map(({ words, gap }, index) => {
-    if (!words.length) return { name: 'block', seed: 0 }
-    const fitting = LAYOUT_NAMES.filter((name) => suits(name, words, gap))
+    if (!words.length) return { name: 'block', seed: 0, key: 0 }
+    const key = emphasis(words, theme)
+    const fitting = LAYOUT_NAMES.filter((name) => suits(name, words, gap, key))
     const open = fitting.length > 1 ? fitting.filter((name) => name !== previous) : fitting
     const rank = (name: LayoutName) => (used.get(name) ?? -12) + (crc32(`${song}|${index}|${name}`) % 1000) / 125
     const name = open.reduce((best, other) => (rank(other) < rank(best) ? other : best))
     used.set(name, index)
     previous = name
-    return { name, seed: crc32(`${name}|${song}|${index}`) % 8 }
+    return { name, seed: crc32(`${name}|${song}|${index}`) % 8, key }
   })
 }
 
-export function compose(source: string[], voice: Voice, { name, seed }: Choice, measure: Measure): Poster {
-  return LAYOUTS[name](source.map((word) => (voice.upper ? word.toUpperCase() : word)), voice, seed, measure)
+export function compose(source: string[], voice: Voice, { name, seed, key }: Choice, measure: Measure): Poster {
+  return LAYOUTS[name](source.map((word) => (voice.upper ? word.toUpperCase() : word)), voice, seed, measure, key)
 }
 
 export const voiceFor = (artist: string, title: string) => VOICES[crc32(`${artist}|${title}`) % VOICES.length]
