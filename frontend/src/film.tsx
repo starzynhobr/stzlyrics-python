@@ -100,6 +100,7 @@ function draw(g: CanvasRenderingContext2D, t: number) {
 
 function Film() {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const lyrics = useRef<HTMLDivElement>(null)
   const [wall, setWall] = useState(0)
   useEffect(() => {
     const g = canvas.current!.getContext('2d')!
@@ -109,6 +110,9 @@ function Film() {
     const tick = () => {
       const t = clock.now()
       draw(g, t)
+      // The last line leaves with the last sweep, so the loop restarts on an empty sky.
+      const gone = Math.min(1, Math.max(0, (t - LENGTH + 0.55) / 0.22))
+      Object.assign(lyrics.current!.style, { opacity: 1 - gone, scale: 1 + gone * 0.08 })
       setWall(CUTS.filter(([at]) => t >= at + 0.12).at(-1)?.[1] ?? 0)
       frame = requestAnimationFrame(tick)
     }
@@ -119,7 +123,7 @@ function Film() {
   return (
     <>
       <canvas ref={canvas} width={SCREEN.width} height={SCREEN.height} />
-      <div className="film-lyrics"><Scene song={song} settings={settings} accent={accent} shade={shade} clock={clock} /></div>
+      <div ref={lyrics} className="film-lyrics"><Scene song={song} settings={settings} accent={accent} shade={shade} clock={clock} /></div>
     </>
   )
 }
