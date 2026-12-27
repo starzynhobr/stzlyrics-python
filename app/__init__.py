@@ -1,2 +1,0 @@
-"""STZLyrics Overlay application package."""
-

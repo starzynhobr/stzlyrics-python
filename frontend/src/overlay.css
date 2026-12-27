@@ -1,0 +1,5 @@
+@import './fonts.css';
+html, body { margin: 0; background: transparent; overflow: hidden; }
+#frame { transform-origin: 0 0; }
+#frame.movable { cursor: grab; outline: 2px dashed rgb(255 255 255 / 0.5); outline-offset: -2px; }
+#frame.movable:not(:hover) { outline: none; }

@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+@import './fonts.css';
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-600.css';
+
+@theme inline {
+  --font-sans: 'Barlow', 'Segoe UI', sans-serif;
+  --font-poster: 'Anton', Impact, sans-serif;
+  /* The window takes the colour of the album; both are set on the root element. */
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-night: #0c0b0e;
+  --color-bone: #f6f3ee;
+  --color-mist: #bdb6c6;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { overflow: hidden; background: var(--color-night); user-select: none; }
+  button, select, label, input { cursor: pointer; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+}
+
+@utility hoverable { &:hover:not(:disabled) { box-shadow: inset 0 0 0 2px currentColor; } }
+
+@layer components {
+  .slider { appearance: none; width: 100%; height: 44px; background: none; color: inherit; }
+  .slider::-webkit-slider-runnable-track { height: 6px; background: currentColor; }
+  .slider::-webkit-slider-thumb { appearance: none; width: 16px; height: 34px; margin-top: -14px; background: currentColor; }
+  .swatch { appearance: none; padding: 0; border: 3px solid var(--ink); background: none; }
+  .swatch::-webkit-color-swatch-wrapper { padding: 0; }
+  .swatch::-webkit-color-swatch { border: 0; border-radius: 0; }
+  .scroll { scrollbar-width: thin; scrollbar-color: var(--ink) transparent; }
+}

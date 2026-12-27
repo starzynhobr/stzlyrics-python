@@ -1,0 +1,78 @@
+import { isTauri } from '@tauri-apps/api/core'
+import { listen } from '@tauri-apps/api/event'
+import { getCurrentWindow } from '@tauri-apps/api/window'
+import { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { layoutOverlay, placeFromWindow, raiseOverlay } from './lib/desktop'
+import { fontsReady } from './lib/measure'
+import { isOnTop } from './lib/modes'
+import { useSong } from './lib/song'
+import { clock, connect, getState, reloadLyrics, updateSettings, useStore } from './lib/store'
+import './overlay.css'
+import { Scene } from './scenes/Scene'
+
+const desktop = isTauri()
+
+function Overlay() {
+  const state = useStore()
+  const song = useSong(state)
+  const { settings, track, fatal } = state
+  const [scale, setScale] = useState(1)
+  const dragging = useRef(false)
+  const visible = Boolean(settings?.visible && (track || fatal))
+
+  useEffect(() => {
+    if (!desktop || !settings) return
+    let stale = false
+    layoutOverlay(settings).then((value) => !stale && setScale(value))
+    return () => void (stale = true)
+  }, [settings])
+
+  useEffect(() => {
+    if (!desktop) return
+    const window = getCurrentWindow()
+    void (visible ? window.show() : window.hide())
+    if (!visible || !settings || !isOnTop(settings)) return
+    const timer = setInterval(raiseOverlay, 500)
+    return () => clearInterval(timer)
+  }, [visible, settings && isOnTop(settings)])
+
+  useEffect(() => {
+    if (!desktop) return
+    let timer: number
+    const moved = getCurrentWindow().onMoved(() => {
+      if (!dragging.current) return
+      clearTimeout(timer)
+      timer = window.setTimeout(async () => {
+        dragging.current = false
+        const { place, monitor } = await placeFromWindow()
+        const now = getState().settings!
+        updateSettings({ places: { ...now.places, [now.mode]: place }, monitor })
+      }, 350)
+    })
+    return () => void moved.then((stop) => stop())
+  }, [])
+
+  if (!settings) return null
+  const grab = () => {
+    if (!desktop || settings.through) return
+    dragging.current = true
+    void getCurrentWindow().startDragging()
+  }
+  return (
+    <div id="frame" className={settings.through ? '' : 'movable'} style={{ transform: `scale(${scale})`, width: 'fit-content' }} onPointerDown={grab}>
+      {visible && <Scene song={song} settings={settings} accent={settings.accent ?? state.coverAccent} clock={clock} />}
+    </div>
+  )
+}
+
+if (desktop) {
+  void listen<string>('tray', ({ payload }) => {
+    const { settings } = getState()
+    if (payload === 'toggle' && settings) updateSettings({ visible: !settings.visible })
+    if (payload === 'reload') reloadLyrics()
+  })
+}
+await fontsReady()
+await connect()
+createRoot(document.getElementById('root')!).render(<Overlay />)

@@ -1,10 +1,12 @@
-__pycache__/
-*.py[cod]
 *.egg-info/
-.ruff_cache/
 *.log
+*.py[cod]
+.ruff_cache/
 .venv/
+__pycache__/
 build/
 dist/
-STZLyricsOverlay.spec
-installer/output/
+node_modules/
+src-tauri/backend/
+src-tauri/gen/
+src-tauri/target/

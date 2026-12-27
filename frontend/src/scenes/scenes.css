@@ -1,0 +1,104 @@
+/* Short entrances only play when a line follows another (.advanced), so a paused song never freezes halfway in.
+   Timing comes from inline animation-delay / duration; paused songs freeze every scene at once. */
+.scene { position: relative; overflow: hidden; color: var(--text); font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; user-select: none; }
+.scene.paused, .scene.paused * { animation-play-state: paused !important; }
+.scene .shade { text-shadow: 0 0 0.05em rgb(0 0 0 / 0.55), 0 0.03em 0.16em rgb(0 0 0 / 0.6); }
+
+/* --- Kinetic --- */
+.k-camera, .k-poster { position: absolute; inset: 0; }
+.k-camera { animation: k-camera linear both; }
+@keyframes k-camera { from { transform: rotate(calc(var(--side) * 1.5deg)) scale(0.955); } 30% { transform: rotate(calc(var(--side) * 0.8deg)) scale(0.97); } to { transform: rotate(calc(var(--side) * 0.5deg)) scale(1); } }
+.k-leave { animation: k-leave 0.16s ease-in both; }
+@keyframes k-leave { to { transform: scale(1.1); opacity: 0; } }
+
+.k-word { position: absolute; line-height: 1; white-space: pre; transform-origin: 50% 52%; }
+.k-word > .k-move { display: block; position: relative; transform-origin: 50% 52%; animation-duration: var(--enter); animation-delay: var(--at); animation-fill-mode: both; will-change: transform, opacity; }
+.k-word .k-ink { display: block; position: relative; } /* above the glow */
+.k-glow { position: absolute; inset: 0; color: transparent; text-shadow: 0 0 0.09em var(--accent), 0 0 0.26em var(--accent); opacity: 0; will-change: opacity; animation: k-glow-in 0.12s linear var(--at) both, k-glow-out 0.45s linear var(--off) forwards; }
+@keyframes k-glow-in { from { opacity: 0; } to { opacity: 0.85; } }
+@keyframes k-glow-out { from { opacity: 0.85; } to { opacity: 0; } }
+
+.k-slam { animation-name: k-slam; }
+@keyframes k-slam { 0% { transform: scale(1.75); opacity: 0; } 20% { opacity: 1; } 45% { transform: scale(0.95); } 72% { transform: scale(1.015); } 100% { transform: none; opacity: 1; } }
+.k-drop { animation-name: k-drop; }
+@keyframes k-drop { 0% { transform: translateY(-0.8em) rotate(-9deg); opacity: 0; } 20% { opacity: 1; } 48% { transform: translateY(0.09em) rotate(1.2deg); } 75% { transform: translateY(-0.02em) rotate(-0.3deg); } 100% { transform: none; opacity: 1; } }
+.k-rise { animation-name: k-rise; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes k-rise { from { transform: translateY(0.9em); clip-path: inset(-20% -20% 100% -20%); opacity: 0; } 15% { opacity: 1; } to { transform: none; clip-path: inset(-30% -20% -30% -20%); opacity: 1; } }
+.k-wipe { animation-name: k-wipe; animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes k-wipe { from { transform: translateX(-0.25em); clip-path: inset(-30% 112% -30% -12%); } to { transform: none; clip-path: inset(-30% -12% -30% -12%); } }
+.k-fade { animation-name: k-fade; animation-timing-function: ease-out; }
+@keyframes k-fade { from { transform: translateY(0.25em); opacity: 0; } to { transform: none; opacity: 1; } }
+.k-block { animation-name: k-hold; }
+@keyframes k-hold { from { visibility: hidden; } 1%, to { visibility: visible; } }
+.k-block .k-ink { animation: k-reveal 0.22s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--at) + 0.15s) both; }
+@keyframes k-reveal { from { clip-path: inset(-20% 105% -20% -5%); } to { clip-path: inset(-20% -5% -20% -5%); } }
+.k-bar { position: absolute; inset: 8% -0.06em 6%; background: var(--accent); animation: k-bar 0.37s var(--at) both; }
+@keyframes k-bar { 0% { clip-path: inset(0 100% 0 0); animation-timing-function: ease-out; } 38% { clip-path: inset(0); animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1); } 100% { clip-path: inset(0 0 0 100%); } }
+.k-rule { position: absolute; height: 4px; background: var(--text); transform-origin: left; animation: k-rule 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes k-rule { from { transform: scaleX(0); } }
+.k-echo { position: absolute; inset: 0; opacity: 0.26; animation: k-echo 0.3s ease-out both; }
+@keyframes k-echo { from { opacity: 0; transform: translateY(var(--from)); } }
+
+.k-stage { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; background: #07090b; }
+.k-light { position: absolute; left: -480px; top: -420px; width: 960px; height: 840px; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent) 16%, transparent) 35%, color-mix(in srgb, var(--accent) 5%, transparent) 70%, transparent); }
+.k-ghost { position: absolute; bottom: -4px; left: 0; white-space: pre; line-height: 1; font: 700 190px 'Bahnschrift Condensed', 'Barlow Condensed', sans-serif; color: transparent; -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.1); animation: k-ghost linear infinite; will-change: transform; }
+@keyframes k-ghost { to { transform: translateX(-50%); } }
+
+.k-title { position: absolute; inset: 0; animation: k-title-in 0.5s ease-out both, k-title-out 0.3s linear forwards; }
+@keyframes k-title-in { from { opacity: 0; } }
+@keyframes k-title-out { to { opacity: 0; } }
+.k-artist { position: absolute; left: 60px; right: 60px; text-align: center; font: 500 26px/1 'Barlow Condensed', sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-count { position: absolute; left: 50%; width: 260px; height: 3px; margin-left: -130px; background: color-mix(in srgb, var(--text) 25%, transparent); }
+.k-count i { display: block; height: 100%; background: var(--text); transform-origin: left; animation: fill-x linear both; }
+@keyframes fill-x { from { transform: scaleX(0); } }
+
+/* --- Messages: shown for a moment, then out of the way --- */
+.message { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 24px; animation: message 6s both; }
+@keyframes message { 0% { opacity: 0; } 6%, 85% { opacity: 1; } 100% { opacity: 0; } }
+
+.scene.paused .message { animation-play-state: running !important; }
+
+/* --- Karaoke --- */
+.s-karaoke { text-align: center; }
+.kk-line { position: absolute; inset: 14px 0 auto; font-weight: 700; line-height: 76px; white-space: pre; }
+.kk-line.advanced { animation: kk-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes kk-up { from { transform: translateY(74px) scale(0.58); } }
+.kk-word { position: relative; display: inline-block; white-space: pre; }
+.kk-word > span:first-child { opacity: 0.42; }
+.kk-word > span:last-child { position: absolute; inset: 0; animation: kk-fill linear both; }
+@keyframes kk-fill { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -2% -20% 0); } }
+.kk-next { position: absolute; inset: 100px 0 auto; line-height: 52px; font-weight: 600; opacity: 0.68; white-space: pre; }
+.kk-next.advanced { animation: kk-next 0.28s ease-out both; }
+@keyframes kk-next { from { opacity: 0; } }
+.kk-dots { position: absolute; inset: 14px 0 auto; height: 76px; display: flex; gap: 22px; align-items: center; justify-content: center; }
+.kk-dots i { width: 14px; height: 14px; border-radius: 50%; background: var(--text); box-shadow: 0 0 6px rgb(0 0 0 / 0.5); animation: kk-dot linear both; }
+@keyframes kk-dot { from { opacity: 0.35; transform: scale(0.8); } to { opacity: 1; transform: scale(1.15); } }
+
+/* --- Minimal, detailed, context --- */
+.p-track { position: absolute; inset: 14px 24px auto; text-align: center; font-size: 19px; line-height: 26px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-line { position: absolute; left: 0; right: 0; bottom: 14px; line-height: 64px; text-align: center; font-weight: 600; white-space: pre; }
+.p-line.advanced { animation: p-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes p-in { from { opacity: 0; transform: translateY(0.35em); } }
+.p-rows { position: absolute; inset: 0; mask: linear-gradient(transparent, #000 14%, #000 86%, transparent); }
+.p-row { position: absolute; left: 0; right: 0; top: 0; height: 54px; line-height: 54px; text-align: center; white-space: pre; font-weight: 600; transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s; }
+
+/* --- Terminal --- */
+.s-terminal { background: var(--paper); color: var(--ink); font-family: Bahnschrift, 'Barlow Condensed', sans-serif; font-size: 14px; }
+.t-grid { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--faint) 0 1px, transparent 1px 8px), repeating-linear-gradient(var(--faint) 0 1px, transparent 1px 8px); }
+.t-clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-row { position: absolute; left: 30px; right: 20px; top: 0; height: 38px; line-height: 38px; font-size: 17px; padding-left: 16px; }
+.t-row::before { content: ''; position: absolute; left: 0; top: 16.5px; width: 5px; height: 5px; background: currentColor; }
+.t-slide { animation: t-slide 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes t-slide { from { transform: translateY(38px); } }
+.t-bar { position: absolute; left: 20px; right: 20px; top: 96px; height: 34px; line-height: 34px; padding: 0 14px 0 26px; background: var(--ink); color: var(--paper); font-weight: 600; font-size: 19px; }
+.t-bar.advanced { animation: t-wipe 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes t-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.t-segments { position: absolute; left: 84px; right: 84px; top: 357px; height: 8px; mask: repeating-linear-gradient(90deg, #000 0 calc(100% / 60 - 3px), transparent calc(100% / 60 - 3px) calc(100% / 60)); background: color-mix(in srgb, var(--ink) 20%, transparent); }
+.t-segments i { display: block; height: 100%; background: var(--ink); transform-origin: left; animation: fill-x linear both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-camera, .k-light, .k-ghost { animation: none !important; }
+  .k-slam, .k-drop, .k-rise, .k-wipe { animation-name: k-fade; }
+  .kk-line.advanced, .t-slide { animation: none; }
+  .p-row { transition: none; }
+}
