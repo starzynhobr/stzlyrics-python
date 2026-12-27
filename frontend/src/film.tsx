@@ -30,6 +30,46 @@ const VERSES: Record<string, Verse[]> = {
     [19.75, [[16, 'Change'], [17, 'the'], [17.5, 'color']]], [23.75, [[20, 'make'], [21.5, 'it dance']]],
     [27.75, [[24, 'it'], [24.5, 'is'], [25, 'your'], [26, 'music']]], [31.5, [[28, 'on'], [28.5, 'screen']]],
   ],
+  es: [
+    [5.75, [[0, 'El'], [0.5, 'sol'], [2, 'baja'], [3, 'despacio']]],
+    [7.6, [[6, 'ahora'], [7, 'escucha']]],
+    [11.75, [[8, 'Cada'], [9, 'palabra'], [10, 'a'], [10.5, 'tiempo']]],
+    [15.6, [[12, 'sigue'], [13, 'el'], [13.5, 'ritmo']]],
+    [19.75, [[16, 'Cambia'], [17, 'el'], [17.5, 'color']]],
+    [23.75, [[20, 'déjalo'], [21.5, 'bailar']]],
+    [27.75, [[24, 'esta'], [24.5, 'es'], [25, 'tu'], [26, 'música']]],
+    [31.5, [[28, 'en'], [28.5, 'pantalla']]],
+  ],
+  fr: [
+    [5.75, [[0, 'Le'], [0.5, 'soleil'], [2, 'descend'], [3, 'lentement']]],
+    [7.6, [[6, 'maintenant'], [7, 'écoute']]],
+    [11.75, [[8, 'Chaque'], [9, 'mot'], [10, 'à'], [10.5, 'temps']]],
+    [15.6, [[12, 'suit'], [13, 'le'], [13.5, 'rythme']]],
+    [19.75, [[16, 'Change'], [17, 'la'], [17.5, 'couleur']]],
+    [23.75, [[20, 'laisse'], [21.5, 'danser']]],
+    [27.75, [[24, 'voici'], [24.5, 'enfin'], [25, 'ta'], [26, 'musique']]],
+    [31.5, [[28, 'à'], [28.5, "l'écran"]]],
+  ],
+  de: [
+    [5.75, [[0, 'Die'], [0.5, 'Sonne'], [2, 'sinkt'], [3, 'langsam']]],
+    [7.6, [[6, 'jetzt'], [7, 'lauschen']]],
+    [11.75, [[8, 'Jedes'], [9, 'Wort'], [10, 'im'], [10.5, 'Takt']]],
+    [15.6, [[12, 'trifft'], [13, 'den'], [13.5, 'Beat']]],
+    [19.75, [[16, 'Wechsle'], [17, 'die'], [17.5, 'Farbe']]],
+    [23.75, [[20, 'lass'], [21.5, 'tanzen']]],
+    [27.75, [[24, 'das'], [24.5, 'ist'], [25, 'deine'], [26, 'Musik']]],
+    [31.5, [[28, 'am'], [28.5, 'Bildschirm']]],
+  ],
+  it: [
+    [5.75, [[0, 'Il'], [0.5, 'sole'], [2, 'scende'], [3, 'piano']]],
+    [7.6, [[6, 'adesso'], [7, 'ascolta']]],
+    [11.75, [[8, 'Ogni'], [9, 'parola'], [10, 'a'], [10.5, 'tempo']]],
+    [15.6, [[12, 'segue'], [13, 'il'], [13.5, 'ritmo']]],
+    [19.75, [[16, 'Cambia'], [17, 'il'], [17.5, 'colore']]],
+    [23.75, [[20, 'fallo'], [21.5, 'ballare']]],
+    [27.75, [[24, 'è'], [24.5, 'la'], [25, 'tua'], [26, 'musica']]],
+    [31.5, [[28, 'sullo'], [28.5, 'schermo']]],
+  ],
 }
 const CUTS = [[8, 1], [16, 2], [31.4, 0]].map(([beat, wall]) => [beat * BEAT, wall] as const)
 const SWEEP = 0.36
@@ -37,7 +77,7 @@ const KICKS = [0, ...[8, 9, 10, 11, 12, 13, 14, 15], ...[16, 20, 24, 28].flatMap
 const SNARES = [9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31].map((beat) => beat * BEAT)
 const DROPS = [8, 16].map((beat) => beat * BEAT)
 
-const lines: Line[] = VERSES[query.get('lang') === 'en' ? 'en' : 'pt'].map(([end, words]) => ({
+const lines: Line[] = (VERSES[query.get('lang') ?? 'pt'] ?? VERSES.pt).map(([end, words]) => ({
   start: words[0][0] * BEAT, end: end * BEAT, text: words.map(([, word]) => word).join(' '), words: words.map(([beat, word]) => [beat * BEAT, word]),
 }))
 /** 1 right on the latest of `hits`, fading from there. */
@@ -46,7 +86,7 @@ const pulse = (hits: number[], t: number, speed: number) => {
   return last === undefined ? 0 : Math.exp((last - t) * speed)
 }
 const settings = { mode: 'kinetic', size: 148, stage: false, accent: 'desktop', text: '#ffffff', shadow: true, places: { kinetic: { x: 50, y: 42 } }, wordOffset: -0.04, phraseOffset: 0, language: 'pt-BR' } as unknown as Settings
-const song = { artist: 'STZ', title: 'D', source: '', lines, message: '' }
+const song = { artist: 'STZ', title: query.get('title') ?? 'D', source: '', lines, message: '' }
 const clock = new Clock()
 
 const images = await Promise.all(WALLS.map(async (name) => {
@@ -151,7 +191,9 @@ async function step(ms: number) {
 
 async function begin() {
   let id = 0
+  const base = Date.now()
   performance.now = () => now
+  Date.now = () => base + now
   Object.assign(window, {
     setTimeout: (run: () => void, wait = 0) => { timers.push({ at: now + wait, id: ++id, run }); return id },
     clearTimeout: (gone: number) => { timers = timers.filter((timer) => timer.id !== gone) },
@@ -167,7 +209,7 @@ function Film() {
   useEffect(() => {
     const g = canvas.current!.getContext('2d')!
     g.imageSmoothingQuality = 'high'
-    clock.report({ position: Number(query.get('at') ?? 0), duration: LENGTH, playing: true, at: (performance.timeOrigin + performance.now()) / 1000 })
+    clock.report({ position: Number(query.get('at') ?? 0), duration: LENGTH, playing: true, at: Date.now() / 1000 })
     let frame = 0
     const tick = () => {
       const t = clock.now()

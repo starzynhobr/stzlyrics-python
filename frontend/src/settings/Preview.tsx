@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Clock } from '../lib/clock'
-import { DEMO_LINES, DEMO_SECONDS, DEMO_TRACK } from '../lib/demo'
+import { DEMO_SECONDS, DEMO_TRACK, demoLines } from '../lib/demo'
 import { MODES, placeOf, sceneScale } from '../lib/modes'
 import { useSong } from '../lib/song'
 import { clock, type State } from '../lib/store'
@@ -42,7 +42,8 @@ export function Preview({ state, settings, accent, shade, marked, label, onPlace
   const real = useSong(state)
   const idle = !state.lines.length
   const demoClock = useDemoClock(idle)
-  const song = idle ? { ...DEMO_TRACK, lines: DEMO_LINES, message: '' } : real
+  const sample = useMemo(() => ({ ...DEMO_TRACK, lines: demoLines(settings.language), message: '' }), [settings.language])
+  const song = idle ? sample : real
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))

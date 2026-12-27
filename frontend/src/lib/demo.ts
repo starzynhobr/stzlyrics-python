@@ -1,15 +1,20 @@
 /** Stand-in for the backend: used in a plain browser, and by the preview when nothing is playing. */
-import type { BackendMessage, Line, Settings } from './types'
+import type { BackendMessage, Language, Line, Settings } from './types'
 
-const PHRASES = [
-  'A cidade muda de tom', 'Cada passo encontra um ritmo', 'Quando a noite acende devagar',
-  'A música vem nos levar', 'Sem pressa, sem direção', 'O céu inteiro cabe na canção',
-]
+const PHRASES: Record<Language, string[]> = {
+  'pt-BR': ['A cidade muda de tom', 'Cada passo encontra um ritmo', 'Quando a noite acende devagar', 'A música vem nos levar', 'Sem pressa, sem direção', 'O céu inteiro cabe na canção'],
+  en: ['The city changes its tone', 'Every step finds a rhythm', 'When the night arrives slowly', 'The music carries us on', 'No hurry, no direction', 'The whole sky fits in a song'],
+  es: ['La ciudad cambia de tono', 'Cada paso encuentra un ritmo', 'Cuando la noche se enciende despacio', 'La música nos quiere llevar', 'Sin prisa, sin dirección', 'El cielo entero cabe en la canción'],
+  it: ['La città cambia tono', 'Ogni passo trova un ritmo', 'Quando la notte si accende piano', 'La musica ci porta via', 'Senza fretta, senza direzione', 'Il cielo intero sta in una canzone'],
+  de: ['Die Stadt wechselt den Ton', 'Jeder Schritt findet einen Rhythmus', 'Wenn die Nacht langsam aufleuchtet', 'Die Musik trägt uns fort', 'Ohne Eile, ohne Richtung', 'Der ganze Himmel passt in ein Lied'],
+  fr: ['La ville change de ton', 'Chaque pas trouve un rythme', "Quand la nuit s'allume doucement", 'La musique nous emporte loin', 'Sans hâte, sans direction', 'Le ciel entier tient dans la chanson'],
+  ja: ['街の色が 変わっていく', '一歩ごとに リズムがある', '夜が ゆっくり灯るとき', '音楽が 僕らを運ぶ', '急がず 迷いながら', '空のすべてが 歌になる'],
+}
 const EVERY = 3.6
 
 export const DEMO_TRACK = { id: 'demo', artist: 'STZ Sessions', title: 'Horizonte', source: 'STZLyrics' }
-export const DEMO_LINES: Line[] = Array.from({ length: 48 }, (_, i) => {
-  const text = PHRASES[i % PHRASES.length]
+export const demoLines = (language: Language): Line[] => Array.from({ length: 48 }, (_, i) => {
+  const text = PHRASES[language][i % PHRASES[language].length]
   const start = 1 + i * EVERY
   const words = text.split(' ')
   return { start, end: start + EVERY - 0.4, text, words: words.map((word, n) => [start + (n * 2.4) / words.length, word]) }
@@ -29,6 +34,6 @@ export function startDemo(receive: (message: BackendMessage) => void) {
   if (location.hash) receive({ type: 'desktop', pixels: location.hash.slice(1) })
   if (query.has('idle')) return
   receive({ type: 'track', track: { ...DEMO_TRACK, title: query.get('title') ?? DEMO_TRACK.title } })
-  receive(query.has('unsynced') ? { type: 'lyrics', status: 'unsynced', lines: [] } : { type: 'lyrics', status: 'synced', lines: DEMO_LINES })
+  receive(query.has('unsynced') ? { type: 'lyrics', status: 'unsynced', lines: [] } : { type: 'lyrics', status: 'synced', lines: query.has('line') ? [demoLines(settings.language)[Number(query.get('line'))]] : demoLines(settings.language) })
   receive({ type: 'clock', position: Number(query.get('at') ?? 0), duration: DEMO_SECONDS, playing: !query.has('paused'), at: Date.now() / 1000 })
 }

@@ -1,10 +1,10 @@
-// node scripts/film.mjs <out.mp4> <track.wav> [lang] [seconds] : renders frontend/film.html frame by frame (needs Chrome, ffmpeg and `npm run dev:web`)
+// node scripts/film.mjs <out.mp4> <track.wav> [lang] [seconds] [title] : renders frontend/film.html frame by frame (needs Chrome, ffmpeg and `npm run dev:web`)
 import { spawn } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const [out, track, lang = 'pt', seconds = '20'] = process.argv.slice(2)
+const [out, track, lang = 'pt', seconds = '20', title = 'D'] = process.argv.slice(2)
 const FPS = 60
 const port = 9400 + Math.floor(Math.random() * 400)
 const chrome = spawn(process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
@@ -28,7 +28,7 @@ const run = async (expression) => (await send('Runtime.evaluate', { expression, 
 
 await send('Page.enable')
 await send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false })
-await send('Page.navigate', { url: `http://localhost:1427/film.html?wait&lang=${lang}` })
+await send('Page.navigate', { url: `http://localhost:1427/film.html?wait&lang=${lang}&title=${encodeURIComponent(title)}` })
 // A call made while the page is being replaced is never answered.
 const ready = () => Promise.race([run("typeof begin === 'function'"), new Promise((r) => setTimeout(r, 1000))])
 while (!(await ready())) await new Promise((r) => setTimeout(r, 200))

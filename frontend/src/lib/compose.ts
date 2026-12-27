@@ -406,8 +406,10 @@ const core: Layout = (words, voice, _seed, measure, key) => {
   })
   const width = measure(words[key], voice, false)
   const heights = quiet.map(({ px, rows }) => px * rows.length * 1.15)
-  const big = Math.min(270, (STAGE.width - 150) / width, (STAGE.height - 100 - sum(heights)) / voice.leading)
-  let y = (STAGE.height - sum(heights) - big * voice.leading) / 2
+  const big = Math.min(270, (STAGE.width - 150) / width, (STAGE.height - 100 - sum(heights)) / (voice.leading + 0.13))
+  // Accents on capitals reach into the line above.
+  const accent = voice.upper && quiet[0].part.length && /\p{L}\p{M}/u.test(words[key].normalize('NFD')) ? big * 0.13 : 0
+  let y = (STAGE.height - sum(heights) - big * voice.leading - accent) / 2
   const set = ({ part, widths, px, rows }: (typeof quiet)[number]) => rows.flatMap((row) => {
     let x = (STAGE.width - rowWidth(row.map((n) => widths[n]), 0.34) * px) / 2
     y += px * 1.15
@@ -418,7 +420,7 @@ const core: Layout = (words, voice, _seed, measure, key) => {
     })
   })
   const before = set(quiet[0])
-  y += big * voice.leading
+  y += accent + big * voice.leading
   const middle = item({ index: key, text: words[key], x: (STAGE.width - width * big) / 2, baseline: y - big * 0.12, px: big, width: width * big, move: 'letters', accent: true })
   return { items: [...before, middle, ...set(quiet[1])] }
 }
