@@ -9,8 +9,26 @@ from pathlib import Path
 from typing import Any, Callable
 
 MODES = ("minimal", "detailed", "context", "karaoke", "kinetic", "terminal")
-LANGUAGES = ("pt-BR", "en")
+LANGUAGES = ("pt-BR", "en", "es", "it", "de", "fr", "ja")
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def display_language() -> str:
+    if os.name != "nt":
+        return ""
+    import ctypes
+
+    kernel = ctypes.windll.kernel32
+    name = ctypes.create_unicode_buffer(85)
+    kernel.LCIDToLocaleName(kernel.GetUserDefaultUILanguage(), name, len(name), 0)
+    return name.value
+
+
+def default_language(tag: str) -> str:
+    language = tag.lower().replace("_", "-").split("-")[0]
+    if language == "pt":
+        return "pt-BR"
+    return language if language in LANGUAGES else "en"
 
 
 def data_dir() -> Path:
@@ -60,7 +78,7 @@ SCHEMA: dict[str, tuple[Any, Callable[[Any], bool]]] = {
     "snap": (True, _boolean),
     "wordOffset": (0.0, _number(-5, 5)),
     "phraseOffset": (0.1, _number(-5, 5)),
-    "language": ("pt-BR", _one_of(*LANGUAGES)),
+    "language": ("en", _one_of(*LANGUAGES)),
     "visible": (True, _boolean),
     "onboarded": (False, _boolean),
 }
@@ -74,6 +92,8 @@ class Settings:
             stored = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             stored = {}
+        if not isinstance(stored, dict) or stored.get("language") not in LANGUAGES:
+            self.values["language"] = default_language(display_language())
         self._merge(stored)
 
     def _merge(self, patch: Any) -> bool:

@@ -76,9 +76,9 @@ const centre = (item: Item) => ({ x: item.x + item.width / 2, y: item.baseline -
 /** Backdrop whose light travels to the word being sung. */
 function Backdrop({ title, position, playing, poster, words, now }: { title: string; position: number; playing: boolean; poster: Poster | null; words: TimedWord[]; now: Now }) {
   const light = useRef<HTMLDivElement>(null)
-  const text = `${title.toUpperCase()} — `
+  const text = `${title.toUpperCase()} · `
   const { repeat, seconds } = useMemo(() => {
-    const width = measureText(text, '700 190px "Bahnschrift Condensed"')
+    const width = measureText(text, '700 190px "Bahnschrift Condensed", "Barlow Condensed", "Yu Gothic UI", Meiryo, sans-serif')
     const copies = Math.ceil(STAGE.width / width)
     return { repeat: copies, seconds: (width * copies) / 22 }
   }, [text])

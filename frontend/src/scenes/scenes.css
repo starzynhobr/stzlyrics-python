@@ -1,6 +1,6 @@
 /* Short entrances only play when a line follows another (.advanced), so a paused song never freezes halfway in.
    Timing comes from inline animation-delay / duration; paused songs freeze every scene at once. */
-.scene { position: relative; overflow: hidden; color: var(--text); font-family: 'Segoe UI Variable Display', 'Segoe UI', sans-serif; user-select: none; }
+.scene { position: relative; overflow: hidden; color: var(--text); font-family: 'Segoe UI Variable Display', 'Segoe UI', "Yu Gothic UI", Meiryo, sans-serif; user-select: none; }
 .scene.paused, .scene.paused * { animation-play-state: paused !important; }
 .scene .shade { text-shadow: 0 0 0.05em rgb(0 0 0 / 0.55), 0 0.03em 0.16em rgb(0 0 0 / 0.6); }
 
@@ -45,13 +45,13 @@
 
 .k-stage { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; background: #07090b; }
 .k-light { position: absolute; left: -480px; top: -420px; width: 960px; height: 840px; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 30%, transparent), color-mix(in srgb, var(--accent) 16%, transparent) 35%, color-mix(in srgb, var(--accent) 5%, transparent) 70%, transparent); }
-.k-ghost { position: absolute; bottom: -4px; left: 0; white-space: pre; line-height: 1; font: 700 190px 'Bahnschrift Condensed', 'Barlow Condensed', sans-serif; color: transparent; -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.1); animation: k-ghost linear infinite; will-change: transform; }
+.k-ghost { position: absolute; bottom: -4px; left: 0; white-space: pre; line-height: 1; font: 700 190px 'Bahnschrift Condensed', 'Barlow Condensed', "Yu Gothic UI", Meiryo, sans-serif; color: transparent; -webkit-text-stroke: 1.5px rgb(255 255 255 / 0.1); animation: k-ghost linear infinite; will-change: transform; }
 @keyframes k-ghost { to { transform: translateX(-50%); } }
 
 .k-title { position: absolute; inset: 0; animation: k-title-in 0.5s ease-out both, k-title-out 0.3s linear forwards; }
 @keyframes k-title-in { from { opacity: 0; } }
 @keyframes k-title-out { to { opacity: 0; } }
-.k-artist { position: absolute; left: 60px; right: 60px; text-align: center; font: 500 26px/1 'Barlow Condensed', sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-artist { position: absolute; left: 60px; right: 60px; text-align: center; font: 500 26px/1 'Barlow Condensed', "Yu Gothic UI", Meiryo, sans-serif; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .k-count { position: absolute; left: 50%; width: 260px; height: 3px; margin-left: -130px; background: color-mix(in srgb, var(--text) 25%, transparent); }
 .k-count i { display: block; height: 100%; background: var(--text); transform-origin: left; animation: fill-x linear both; }
 @keyframes fill-x { from { transform: scaleX(0); } }
@@ -87,7 +87,7 @@
 .p-row { position: absolute; left: 0; right: 0; top: 0; height: 54px; line-height: 54px; text-align: center; white-space: pre; font-weight: 600; transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s; }
 
 /* --- Terminal --- */
-.s-terminal { background: var(--paper); color: var(--ink); font-family: Bahnschrift, 'Barlow Condensed', sans-serif; font-size: 14px; }
+.s-terminal { background: var(--paper); color: var(--ink); font-family: Bahnschrift, 'Barlow Condensed', "Yu Gothic UI", Meiryo, sans-serif; font-size: 14px; }
 .t-grid { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--faint) 0 1px, transparent 1px 8px), repeating-linear-gradient(var(--faint) 0 1px, transparent 1px 8px); }
 .t-clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t-row { position: absolute; left: 30px; right: 20px; top: 0; height: 38px; line-height: 38px; font-size: 17px; padding-left: 16px; }
@@ -106,3 +106,5 @@
   .kk-line.advanced, .t-slide { animation: none; }
   .p-row { transition: none; }
 }
+
+.k-artist:lang(ja) { letter-spacing: normal; text-transform: none; }

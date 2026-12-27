@@ -5,7 +5,7 @@ const SIZE = 100
 const cache = new Map<string, number>()
 
 export const family = (voice: Voice, small: boolean) =>
-  small ? `"${voice.small}", sans-serif` : `"${voice.display}", "Barlow Condensed", Impact, sans-serif`
+  small ? `"${voice.small}", "Yu Gothic UI", Meiryo, sans-serif` : `"${voice.display}", "Barlow Condensed", Impact, "Yu Gothic UI", Meiryo, sans-serif`
 
 const font = (voice: Voice, small: boolean) =>
   `${small ? (voice.smallItalic ? 'italic 400' : '500') : voice.weight} ${SIZE}px ${family(voice, small)}`

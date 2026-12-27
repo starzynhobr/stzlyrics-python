@@ -124,13 +124,32 @@ fn open_settings(app: &AppHandle) {
     }
 }
 
+struct TrayItems {
+    settings: MenuItem<tauri::Wry>,
+    toggle: MenuItem<tauri::Wry>,
+    reload: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+#[tauri::command]
+fn update_tray(
+    items: State<TrayItems>, settings: String, toggle: String, reload: String, quit: String,
+) -> tauri::Result<()> {
+    items.settings.set_text(settings)?;
+    items.toggle.set_text(toggle)?;
+    items.reload.set_text(reload)?;
+    items.quit.set_text(quit)
+}
+
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let settings = MenuItem::with_id(app, "settings", "Configurações", true, None::<&str>)?;
-    let toggle = MenuItem::with_id(app, "toggle", "Mostrar ou esconder a letra", true, None::<&str>)?;
-    let reload = MenuItem::with_id(app, "reload", "Buscar a letra de novo", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Sair", true, None::<&str>)?;
+    let item = |id| MenuItem::with_id(app, id, "…", true, None::<&str>);
+    let settings = item("settings")?;
+    let toggle = item("toggle")?;
+    let reload = item("reload")?;
+    let quit = item("quit")?;
     let line = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&settings, &toggle, &reload, &line, &quit])?;
+    app.manage(TrayItems { settings, toggle, reload, quit });
     TrayIconBuilder::new()
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("STZLyrics")
@@ -157,7 +176,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| open_settings(app)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
         .manage(Backend::default())
-        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay])
+        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, update_tray])
         .setup(|app| {
             build_tray(app.handle())?;
             run_backend(app.handle().clone());

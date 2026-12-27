@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { strings } from '../lib/i18n'
 import { isOnTop, MODE_ORDER, MODES, placeOf } from '../lib/modes'
 import { accentOf, clearCache, type State } from '../lib/store'
-import type { Language, Settings } from '../lib/types'
+import { LANGUAGES, type Language, type Settings } from '../lib/types'
 import { Choice, Heading, Select, Slider, Toggle } from './controls'
 
 export interface PanelProps {
@@ -25,13 +25,13 @@ export function StylePanel({ settings, t, change }: PanelProps) {
           return (
             <button key={key} aria-pressed={on} onClick={() => change({ mode: key })}
               className={`flex min-h-14 w-full items-center justify-between gap-4 px-3.5 text-left transition-[padding] duration-150 hover:pl-5.5 ${on ? 'bg-ink text-paper' : ''}`}>
-              <span className="font-poster text-4xl leading-tight">{name}</span>
+              <span className="font-poster text-4xl leading-normal">{name}</span>
               <span className="max-w-44 text-right text-sm">{hint}</span>
             </button>
           )
         })}
       </div>
-      <Slider label={t.size} value={settings.size} min={40} max={250} step={5} text={`${settings.size}%`} onChange={(size) => change({ size })} />
+      <Slider label={t.size} value={settings.size} min={40} max={250} step={5} text={(settings.size / 100).toLocaleString(settings.language, { style: 'percent' })} onChange={(size) => change({ size })} />
       {(mode === 'kinetic' || mode === 'terminal') && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold">{mode === 'kinetic' ? t.background : t.theme}</span>
@@ -59,7 +59,7 @@ export function ColorsPanel({ state, settings, t, change }: PanelProps) {
   const pick = { cover: null, desktop: 'desktop', fixed: accentOf(state) }
   return (
     <>
-      <div role="group" aria-label={t.colorFrom} className="flex gap-1.5">
+      <div role="group" aria-label={t.colorFrom} className="flex flex-wrap gap-1.5">
         {(['cover', 'desktop', 'fixed'] as const).map((key) => (
           <Choice key={key} on={key === source} onPick={() => key !== source && change({ accent: pick[key] })} className="flex-auto text-center">{t.colorSources[key][0]}</Choice>
         ))}
@@ -123,15 +123,15 @@ export function PlacePanel({ settings, t, change }: PanelProps) {
   )
 }
 
-const LANE = [[4, 7], [15, 20], [39, 15], [58, 9], [71, 22]]
+const LANE = [[2, 10], [15, 20], [39, 15], [58, 9], [71, 22]]
 
 export function RhythmPanel({ settings, t, change }: PanelProps) {
   const { byWord } = MODES[settings.mode]
   const key = byWord ? 'wordOffset' : 'phraseOffset'
   const value = settings[key]
   const none = Math.abs(value) < 0.01
-  const words = settings.language === 'en' ? ['a', 'city', 'turns', 'to', 'song'] : ['a', 'cidade', 'muda', 'de', 'tom']
-  const text = none ? t.noShift : `${Math.abs(value).toLocaleString(settings.language, { minimumFractionDigits: 2 })} s ${value > 0 ? t.before : t.after}`
+  const seconds = Math.abs(value).toLocaleString(settings.language, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const text = none ? t.noShift : (value > 0 ? t.before : t.after).replace('{n}', seconds)
   return (
     <>
       <Heading>{none ? t.onTime : value > 0 ? t.early : t.late}</Heading>
@@ -143,7 +143,7 @@ export function RhythmPanel({ settings, t, change }: PanelProps) {
         {t.lyric}
         <div className="relative mt-1 h-9">
           {LANE.map(([left, width], i) => (
-            <b key={left} className="absolute inset-y-0 flex items-center justify-center overflow-hidden bg-paper text-ink transition-[left] duration-150" style={{ left: `${left - value * 22}%`, width: `${width}%` }}>{words[i]}</b>
+            <b key={left} className="absolute inset-y-0 flex items-center justify-center overflow-hidden bg-paper text-ink transition-[left] duration-150" style={{ left: `${left - value * 22}%`, width: `${width}%` }}>{t.words[i]}</b>
           ))}
         </div>
       </div>
@@ -166,7 +166,7 @@ export function AppPanel({ state, settings, t, change }: PanelProps) {
   }
   return (
     <>
-      <Select label={t.language} value={settings.language} options={[['pt-BR', 'Português (BR)'], ['en', 'English']]} onChange={(language) => change({ language: language as Language })} />
+      <Select label={t.language} value={settings.language} options={LANGUAGES} onChange={(language) => change({ language: language as Language })} />
       <div>
         <Toggle label={t.visible} hint={t.visibleHint} on={settings.visible} onChange={(visible) => change({ visible })} />
         <Toggle label={t.boot} hint={t.bootHint} on={boot} disabled={!canBoot} onChange={toggleBoot} />

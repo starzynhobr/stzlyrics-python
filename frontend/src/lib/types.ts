@@ -1,5 +1,9 @@
 export type Mode = 'minimal' | 'detailed' | 'context' | 'karaoke' | 'kinetic' | 'terminal'
-export type Language = 'pt-BR' | 'en'
+export const LANGUAGES = [
+  ['pt-BR', 'Português (BR)'], ['en', 'English'], ['es', 'Español'], ['it', 'Italiano'],
+  ['de', 'Deutsch'], ['fr', 'Français'], ['ja', '日本語'],
+] as const
+export type Language = typeof LANGUAGES[number][0]
 export type Place = { x: number; y: number }
 
 export interface Settings {

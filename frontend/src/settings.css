@@ -4,8 +4,8 @@
 @import '@fontsource/barlow/latin-600.css';
 
 @theme inline {
-  --font-sans: 'Barlow', 'Segoe UI', sans-serif;
-  --font-poster: 'Anton', Impact, sans-serif;
+  --font-sans: 'Barlow', 'Segoe UI', "Yu Gothic UI", Meiryo, sans-serif;
+  --font-poster: 'Anton', Impact, "Yu Gothic UI", Meiryo, sans-serif;
   /* The window takes the colour of the album; both are set on the root element. */
   --color-paper: var(--paper);
   --color-ink: var(--ink);
@@ -33,3 +33,5 @@
   .swatch::-webkit-color-swatch { border: 0; border-radius: 0; }
   .scroll { scrollbar-width: thin; scrollbar-color: var(--ink) transparent; }
 }
+
+.settings .font-poster:lang(ja) { font-size: 1.75rem; line-height: 1.4; font-weight: 600; }

@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 import { accentFromCover, accentFromPixels, SteadyAccent } from './accent'
 import { Clock } from './clock'
 import { startDemo } from './demo'
+import { APP_NAME } from './i18n'
 import type { BackendMessage, Line, LyricsStatus, Settings, Track } from './types'
 
 export const BRAND = '#e79bf5'
@@ -33,6 +34,7 @@ let unconfirmed = 0
 const desktop = new SteadyAccent()
 
 function patch(change: Partial<State>) {
+  if (change.settings && change.settings.language !== state.settings?.language) document.documentElement.lang = change.settings.language
   state = { ...state, ...change }
   listeners.forEach((listener) => listener())
 }
@@ -78,6 +80,7 @@ function receive(message: BackendMessage) {
 const send = (message: object) => void (isTauri() && invoke('backend_send', { message }))
 
 export async function connect() {
+  document.title = APP_NAME
   if (!isTauri()) return startDemo(receive)
   await listen<BackendMessage>('backend', (event) => receive(event.payload))
   send({ cmd: 'hello' })

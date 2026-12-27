@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 
-export const Heading = ({ children }: { children: ReactNode }) => <h2 className="font-poster text-4xl leading-tight">{children}</h2>
+export const Heading = ({ children }: { children: ReactNode }) => <h2 className="font-poster text-4xl leading-normal">{children}</h2>
 
 export function Choice({ on, onPick, children, className = '' }: { on: boolean; onPick: () => void; children: ReactNode; className?: string }) {
   return (
-    <button aria-pressed={on} onClick={onPick} className={`hoverable h-11 px-4 font-semibold ${on ? 'bg-ink text-paper' : ''} ${className}`}>
+    <button aria-pressed={on} onClick={onPick} className={`hoverable min-h-11 px-3 font-semibold ${on ? 'bg-ink text-paper' : ''} ${className}`}>
       {children}
     </button>
   )
@@ -15,7 +15,7 @@ export function Slider({ label, hint, value, min, max, step, text, onChange }: {
 }) {
   return (
     <label className="block">
-      <span className="flex justify-between font-semibold"><span>{label}</span><output>{text}</output></span>
+      <span className="flex flex-wrap justify-between gap-x-2 font-semibold"><span>{label}</span><output>{text}</output></span>
       <input className="slider" type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(+event.target.value)} />
       {hint && <span className="block text-sm">{hint}</span>}
     </label>
@@ -34,7 +34,7 @@ export function Toggle({ label, hint, on, disabled, onChange }: { label: string;
   )
 }
 
-export function Select({ label, value, options, onChange }: { label: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
+export function Select({ label, value, options, onChange }: { label: string; value: string; options: readonly (readonly [string, string])[]; onChange: (value: string) => void }) {
   return (
     <label className="flex items-center justify-between gap-3 font-semibold">
       {label}

@@ -4,7 +4,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createRoot } from 'react-dom/client'
 import { inkOn } from './lib/accent'
-import { strings } from './lib/i18n'
+import { APP_NAME, strings } from './lib/i18n'
 import { fontsReady } from './lib/measure'
 import { accentOf, connect, getState, reloadLyrics, updateSettings, useStore } from './lib/store'
 import type { Settings } from './lib/types'
@@ -72,7 +72,7 @@ function App() {
     <div style={{ '--paper': paper, '--ink': inkOn(paper) } as CSSProperties} className="flex h-full flex-col bg-paper text-ink transition-colors duration-500">
       <header data-tauri-drag-region className="flex h-13 flex-none items-center gap-3 pr-2 pl-5">
         <svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor" aria-hidden className="pointer-events-none"><path d="M0 3h20v5H0zM6 11h20v5H6zM0 19h14v5H0z" /></svg>
-        <h1 className="pointer-events-none font-semibold">STZLyrics</h1>
+        <h1 className="pointer-events-none font-semibold">{APP_NAME}</h1>
         <span role="status" className="pointer-events-none ml-auto text-[15px] max-sm:hidden">{canUndo ? t.saved : t.live}</span>
         <button className="hoverable h-11 px-3.5 font-semibold disabled:opacity-60 max-sm:ml-auto" onClick={undo} disabled={!canUndo}>{t.undo}</button>
         {desktop && (
@@ -90,18 +90,18 @@ function App() {
             {cover && <img src={cover} alt="" className="size-40 flex-none object-cover max-lg:size-20" />}
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 font-poster text-4xl leading-tight">{track?.title ?? t.nothing}</p>
-              <p className="truncate text-mist">{track ? track.artist : t.nothingHint}</p>
+              <p className={track ? 'truncate text-mist' : 'text-mist'}>{track ? track.artist : t.nothingHint}</p>
               {track && t.status[state.status] && <p className="mt-1">{t.status[state.status]}</p>}
-              {state.fatal && <p className="mt-1">{t.fatal}: {state.fatal}</p>}
+              {state.fatal && <p className="mt-1 wrap-anywhere">{t.fatal(state.fatal)}</p>}
             </div>
-            {track && <button className="hoverable h-11 flex-none px-3.5 font-semibold" onClick={reloadLyrics}>{t.reload}</button>}
+            {track && <button className="hoverable min-h-11 max-w-[42%] flex-none px-3.5 font-semibold" onClick={reloadLyrics}>{t.reload}</button>}
           </div>
         </section>
 
         <section aria-label={t.adjust} className="scroll flex w-[440px] flex-none flex-col gap-5 overflow-y-auto px-6 pt-2 pb-7 max-lg:w-full max-lg:overflow-visible">
           <nav aria-label={t.sections} className="-ml-3 flex flex-wrap gap-1">
             {(Object.keys(PANELS) as Tab[]).map((key) => (
-              <button key={key} aria-current={tab === key} onClick={() => setTab(key)} className={`hoverable h-11 px-3 text-[17px] font-semibold ${tab === key ? 'bg-ink text-paper' : ''}`}>{t.tabs[key]}</button>
+              <button key={key} aria-current={tab === key} onClick={() => setTab(key)} className={`hoverable min-h-11 px-2 text-[17px] font-semibold ${tab === key ? 'bg-ink text-paper' : ''}`}>{t.tabs[key]}</button>
             ))}
           </nav>
           <Panel state={state} settings={settings} t={t} change={change} />

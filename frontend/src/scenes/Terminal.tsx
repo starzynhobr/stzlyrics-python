@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { APP_NAME } from '../lib/i18n'
 import type { SceneProps } from './Scene'
 
 const two = (n: number) => String(Math.floor(n)).padStart(2, '0')
@@ -18,8 +19,8 @@ function Clock({ language }: { language: string }) {
   const date = new Date()
   return (
     <>
-      <div style={{ fontSize: 62, lineHeight: '64px', fontWeight: 300 }}>{two(date.getHours())}:{two(date.getMinutes())}</div>
-      <div className="t-clip" style={{ marginTop: 4 }}>{date.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</div>
+      <div style={{ fontSize: 62, lineHeight: '64px', fontWeight: 300 }}>{date.toLocaleTimeString(language, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}</div>
+      <div style={{ marginTop: 4 }}>{date.toLocaleDateString(language, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}</div>
     </>
   )
 }
@@ -42,7 +43,7 @@ export function Terminal({ song, now, settings, clock, playing }: SceneProps) {
       <div className="t-grid" />
       <div style={{ position: 'absolute', left: 28, right: 28, top: 20, display: 'flex', alignItems: 'center', gap: 9, height: 28, borderBottom: '1px solid', boxShadow: '0 3px 0 -2px var(--soft)' }}>
         <i style={{ width: 7, height: 7, background: 'var(--ink)' }} />
-        <span style={{ letterSpacing: '0.25em' }}>STZLYRICS</span>
+        <span style={{ letterSpacing: '0.25em' }}>{APP_NAME.toUpperCase()}</span>
         <span style={{ marginLeft: 'auto', color: 'var(--soft)' }}>{song.source}</span>
       </div>
       <div style={{ position: 'absolute', left: 28, top: 66, width: 206 }}>

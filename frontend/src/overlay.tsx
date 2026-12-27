@@ -1,9 +1,10 @@
-import { isTauri } from '@tauri-apps/api/core'
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { layoutOverlay, placeFromWindow, raiseOverlay } from './lib/desktop'
+import { strings } from './lib/i18n'
 import { fontsReady } from './lib/measure'
 import { isOnTop } from './lib/modes'
 import { useSong } from './lib/song'
@@ -19,6 +20,13 @@ function Overlay() {
   const { settings, track, fatal } = state
   const [scale, setScale] = useState(1)
   const dragging = useRef(false)
+  const language = settings?.language
+  useEffect(() => {
+    if (!desktop || !language) return
+    const { tray, reload } = strings(language)
+    void invoke('update_tray', { ...tray, reload })
+  }, [language])
+
   const visible = Boolean(settings?.visible && (track || fatal))
 
   useEffect(() => {
