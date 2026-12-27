@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { inkOn } from './lib/accent'
 import { APP_NAME, strings } from './lib/i18n'
 import { fontsReady } from './lib/measure'
-import { accentOf, connect, getState, reloadLyrics, updateSettings, useStore } from './lib/store'
+import { accentOf, connect, getState, reloadLyrics, shadeOf, updateSettings, useStore } from './lib/store'
 import type { Settings } from './lib/types'
 import './settings.css'
 import { AppPanel, ColorsPanel, PlacePanel, RhythmPanel, StylePanel } from './settings/panels'
@@ -85,7 +85,7 @@ function App() {
 
       <main className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
         <section aria-label={t.preview} className="flex min-w-0 flex-1 flex-col bg-night text-bone max-lg:flex-none">
-          {open && <Preview state={state} settings={settings} accent={paper} marked={tab === 'place'} label={t.preview} onPlace={(place) => change({ places: { ...settings.places, [settings.mode]: place } })} />}
+          {open && <Preview state={state} settings={settings} accent={paper} shade={shadeOf(state)} marked={tab === 'place'} label={t.preview} onPlace={(place) => change({ places: { ...settings.places, [settings.mode]: place } })} />}
           <div className="flex flex-1 items-end gap-5 p-6">
             {cover && <img src={cover} alt="" className="size-40 flex-none object-cover max-lg:size-20" />}
             <div className="min-w-0 flex-1">

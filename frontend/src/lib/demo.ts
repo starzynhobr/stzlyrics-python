@@ -26,6 +26,7 @@ export function startDemo(receive: (message: BackendMessage) => void) {
   const settings = { ...SETTINGS, ...JSON.parse(query.get('settings') ?? '{}') }
   receive({ type: 'settings', settings })
   receive({ type: 'cache', count: 214 })
+  if (location.hash) receive({ type: 'desktop', pixels: location.hash.slice(1) })
   if (query.has('idle')) return
   receive({ type: 'track', track: DEMO_TRACK })
   receive({ type: 'lyrics', status: 'synced', lines: DEMO_LINES })

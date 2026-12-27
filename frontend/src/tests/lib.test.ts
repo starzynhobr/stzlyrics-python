@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { accentFromPixels, inkOn, SteadyAccent } from '../lib/accent'
+import { accentFromPixels, hexToRgb, inkOn, luminance, SteadyAccent } from '../lib/accent'
+import { contrastOver, lightBehind, readableAccent, shadeOver } from '../lib/backdrop'
 import { Clock } from '../lib/clock'
 import { compose, crc32, emphasis, shortTitle, STAGE, VOICES, type Measure } from '../lib/compose'
 import { lineEnd, lineIndexAt, paceStarts, splitWords, timedWords } from '../lib/timing'
-import type { Line } from '../lib/types'
+import type { Line, Settings } from '../lib/types'
 
 const measure: Measure = (text, _voice, small) => text.length * (small ? 0.6 : 0.52)
 const line = (text: string, start = 10, words: [number, string][] = [], end: number | null = null): Line => ({ start, end, text, words })
@@ -108,6 +109,43 @@ describe('accent', () => {
     const steady = new SteadyAccent()
     const seen = ['#e67729', '#e67b30', '#4fa0e6', '#e67729', '#4fa0e6', '#50a2e6'].map((color) => steady.update(color))
     expect(seen).toEqual(['#e67729', '#e67729', '#e67729', '#e67729', '#e67729', '#50a2e6'])
+  })
+
+  /** 8x8 wallpaper: `right` fills the right half, where the lyrics are, and `patch` one row on the left. */
+  const wall = (left: number[], right: number[], patch = left) =>
+    new Uint8ClampedArray(Array.from({ length: 64 }, (_, i) => [...(i % 8 > 3 ? right : i < 16 ? patch : left), 255]).flat())
+  const settings = { mode: 'kinetic', size: 80, places: { kinetic: { x: 100, y: 50 } } } as unknown as Settings
+  const screen = { width: 1920, height: 1080 }
+  const choose = (pixels: Uint8ClampedArray, current?: string) => {
+    const light = lightBehind(pixels, settings, screen)
+    const accent = readableAccent(pixels, light, current)!
+    return { light, accent, contrast: contrastOver(light, accent), rgb: hexToRgb(accent) }
+  }
+
+  it('looks only at the wallpaper behind the lyrics', () => {
+    const light = lightBehind(wall([0, 0, 0], [255, 255, 255]), settings, screen)
+    expect(light.at(0)).toBeCloseTo(1)
+    expect(light.length).toBeLessThan(33)
+  })
+
+  it('keeps the main colour where it reads and deepens it over a bright sky', () => {
+    const night = wall([40, 110, 220], [8, 10, 20])
+    expect(choose(night).accent).toBe(accentFromPixels(night))
+    const sky = choose(wall([60, 140, 230], [150, 195, 240]))
+    expect(sky.contrast).toBeGreaterThanOrEqual(2.4)
+    expect(sky.rgb[2]).toBeGreaterThan(sky.rgb[0])
+    expect(luminance(sky.rgb)).toBeLessThan(0.2)
+  })
+
+  it('prefers another colour of the wallpaper over changing the tone', () => {
+    const { accent, contrast, rgb } = choose(wall([210, 50, 50], [210, 50, 50], [250, 220, 40]))
+    expect(contrast, accent).toBeGreaterThanOrEqual(2.4)
+    expect(rgb[1]).toBeGreaterThan(0.5) // the yellow row, not the red around it
+  })
+
+  it('strengthens the shadow over bright wallpapers only', () => {
+    expect(shadeOver([0, 0.01, 0.02])).toBeLessThan(1)
+    expect(shadeOver([0.7, 0.8, 0.9])).toBeGreaterThan(1.8)
   })
 
   it('writes dark on light colours and white on dark ones', () => {

@@ -8,7 +8,7 @@ import { strings } from './lib/i18n'
 import { fontsReady } from './lib/measure'
 import { isOnTop } from './lib/modes'
 import { useSong } from './lib/song'
-import { accentOf, clock, connect, getState, reloadLyrics, updateSettings, useStore } from './lib/store'
+import { accentOf, clock, connect, getState, reloadLyrics, shadeOf, updateSettings, useStore } from './lib/store'
 import './overlay.css'
 import { Scene } from './scenes/Scene'
 
@@ -69,7 +69,7 @@ function Overlay() {
   }
   return (
     <div id="frame" className={settings.through ? '' : 'movable'} style={{ transform: `scale(${scale})`, width: 'fit-content' }} onPointerDown={grab}>
-      {visible && <Scene song={song} settings={settings} accent={accentOf(state)} clock={clock} />}
+      {visible && <Scene song={song} settings={settings} accent={accentOf(state)} shade={shadeOf(state)} clock={clock} />}
     </div>
   )
 }

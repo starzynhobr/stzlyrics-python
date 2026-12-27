@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { hexToRgb, luminance } from '../lib/accent'
 import type { Clock } from '../lib/clock'
 import { MODES, offsetOf } from '../lib/modes'
 import type { Settings } from '../lib/types'
@@ -25,13 +26,15 @@ const PAPER = {
 const VIEWS = { minimal: Plain, detailed: Plain, context: Context, karaoke: Karaoke, kinetic: Kinetic, terminal: Terminal }
 
 /** A lyric scene at its natural size. The overlay and the preview render exactly the same thing. */
-export function Scene({ song, settings, accent, clock }: { song: Song; settings: Settings; accent: string; clock: Clock }) {
+export function Scene({ song, settings, accent, shade, clock }: { song: Song; settings: Settings; accent: string; shade: number; clock: Clock }) {
   const { mode } = settings
   const now = useLine(song, clock, offsetOf(settings))
   const View = VIEWS[mode]
-  const style = { width: MODES[mode].width, height: MODES[mode].height, '--accent': accent, '--text': settings.text, ...(mode === 'terminal' && PAPER[settings.night ? 'night' : 'day']) }
+  const style = { width: MODES[mode].width, height: MODES[mode].height, '--accent': accent, '--shade': shade, '--text': settings.text, ...(mode === 'terminal' && PAPER[settings.night ? 'night' : 'day']) }
+  // A black shadow would swallow a deep highlight, so that one gets a light halo.
+  const deep = luminance(hexToRgb(accent)) < 0.18
   return (
-    <div className={`scene s-${mode}${clock.playing ? '' : ' paused'}`} style={style as CSSProperties}>
+    <div className={`scene s-${mode}${clock.playing ? '' : ' paused'}${deep ? ' deep' : ''}`} style={style as CSSProperties}>
       <View song={song} now={now} settings={settings} clock={clock} playing={clock.playing} />
       {song.message && mode !== 'terminal' && <div key={song.message} className={`message${settings.shadow ? ' shade' : ''}`}>{song.message}</div>}
     </div>

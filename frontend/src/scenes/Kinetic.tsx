@@ -17,6 +17,8 @@ function wordStyle(item: Item, voice: Voice): CSSProperties {
   }
 }
 
+const wordClass = (item: Item) => `k-word${item.accent ? ' k-accent' : ''}${item.small ? ' k-small' : ''}`
+
 const Outline = ({ children, color = 'var(--text)' }: { children: string; color?: string }) => (
   <span className="k-ink" style={{ color: 'transparent', WebkitTextStroke: `2px ${color}` }}>{children}</span>
 )
@@ -27,7 +29,7 @@ function Word({ item, voice, at, next, shade }: { item: Item; voice: Voice; at: 
   const enter = Math.max(0.15, Math.min(ENTER, (next - at) * 1.5))
   const vars = { '--at': `${at}s`, '--off': `${next}s`, '--enter': `${enter}s` } as CSSProperties
   return (
-    <span className="k-word" style={{ ...wordStyle(item, voice), ...vars }}>
+    <span className={wordClass(item)} style={{ ...wordStyle(item, voice), ...vars }}>
       <span className={`k-move k-${item.move}`}>
         <span className="k-glow" aria-hidden>{item.text}</span>
         {item.outline ? <Outline>{item.text}</Outline> : <span className={shade ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
@@ -63,7 +65,7 @@ const Leaving = memo(function Leaving({ poster, voice, shade }: { poster: Poster
   return (
     <div className="k-poster k-leave">
       {poster.items.map((item) => (
-        <span key={item.index} className="k-word" style={wordStyle(item, voice)}>
+        <span key={item.index} className={wordClass(item)} style={wordStyle(item, voice)}>
           {item.outline ? <Outline>{item.text}</Outline> : <span className={shade ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
         </span>
       ))}

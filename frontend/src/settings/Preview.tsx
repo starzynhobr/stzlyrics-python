@@ -1,9 +1,7 @@
-import { isTauri } from '@tauri-apps/api/core'
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { Clock } from '../lib/clock'
 import { DEMO_LINES, DEMO_SECONDS, DEMO_TRACK } from '../lib/demo'
-import { monitorOf, sceneScale } from '../lib/desktop'
-import { MODES, placeOf } from '../lib/modes'
+import { MODES, placeOf, sceneScale } from '../lib/modes'
 import { useSong } from '../lib/song'
 import { clock, type State } from '../lib/store'
 import { clamp } from '../lib/timing'
@@ -25,11 +23,19 @@ function useDemoClock(active: boolean) {
   return demo
 }
 
+/** The wallpaper the colours were picked from, as the soft blur it was read as. */
+function Wallpaper({ pixels }: { pixels: Uint8ClampedArray }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const side = Math.sqrt(pixels.length / 4)
+  useEffect(() => canvas.current!.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels), side), 0, 0), [pixels])
+  return <canvas ref={canvas} width={side} height={side} aria-hidden className="absolute inset-0 size-full scale-105 blur-[8px]" />
+}
+
 /** The user's screen in miniature, with the real scene in its real proportion and place. */
-export function Preview({ state, settings, accent, marked, label, onPlace }: {
-  state: State; settings: Settings; accent: string; marked: boolean; label: string; onPlace: (place: Place) => void
+export function Preview({ state, settings, accent, shade, marked, label, onPlace }: {
+  state: State; settings: Settings; accent: string; shade: number; marked: boolean; label: string; onPlace: (place: Place) => void
 }) {
-  const [screen, setScreen] = useState({ width: 1920, height: 1080 })
+  const { screen } = state
   const [width, setWidth] = useState(0)
   const frame = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; from: Place } | null>(null)
@@ -37,11 +43,6 @@ export function Preview({ state, settings, accent, marked, label, onPlace }: {
   const idle = !state.lines.length
   const demoClock = useDemoClock(idle)
   const song = idle ? { ...DEMO_TRACK, lines: DEMO_LINES, message: '' } : real
-
-  useEffect(() => {
-    if (!isTauri()) return
-    void monitorOf(settings).then((monitor) => monitor && setScreen({ width: monitor.size.width / monitor.scaleFactor, height: monitor.size.height / monitor.scaleFactor }))
-  }, [settings.monitor])
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
@@ -79,6 +80,7 @@ export function Preview({ state, settings, accent, marked, label, onPlace }: {
         <path d="M0 350C150 290 260 356 400 322S660 282 800 334V450H0Z" fill="#231b2e" />
         <path d="M0 412C180 366 330 420 500 390S720 380 800 398V450H0Z" fill="#15111c" />
       </svg>
+      {settings.accent === 'desktop' && state.wallpaper && <Wallpaper pixels={state.wallpaper} />}
       <div aria-hidden className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-[1%] bg-night" style={{ height: 48 * zoom }}>
         {['#f6f3ee', '#857e90', accent, '#857e90'].map((color, i) => <i key={i} style={{ width: 24 * zoom, height: 24 * zoom, background: color }} />)}
       </div>
@@ -95,7 +97,7 @@ export function Preview({ state, settings, accent, marked, label, onPlace }: {
           onPointerCancel={() => (drag.current = null)}
         >
           <div className="origin-top-left" style={{ transform: `scale(${scale})`, width: mode.width }}>
-            <Scene song={song} settings={settings} accent={accent} clock={idle ? demoClock : clock} />
+            <Scene song={song} settings={settings} accent={accent} shade={shade} clock={idle ? demoClock : clock} />
           </div>
         </div>
       )}

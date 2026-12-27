@@ -2,7 +2,14 @@
    Timing comes from inline animation-delay / duration; paused songs freeze every scene at once. */
 .scene { position: relative; overflow: hidden; color: var(--text); font-family: 'Segoe UI Variable Display', 'Segoe UI', "Yu Gothic UI", Meiryo, sans-serif; user-select: none; }
 .scene.paused, .scene.paused * { animation-play-state: paused !important; }
-.scene .shade { text-shadow: 0 0 0.05em rgb(0 0 0 / 0.55), 0 0.03em 0.16em rgb(0 0 0 / 0.6); }
+.scene .shade {
+  --edge: calc(0.55 * var(--shade)); --soft-edge: calc(0.6 * var(--shade)); --wide: calc(0.5 * (var(--shade) - 1));
+  text-shadow: 0 0 0.05em rgb(var(--cast, 0 0 0) / var(--edge)), 0 0.03em 0.16em rgb(var(--cast, 0 0 0) / var(--soft-edge)), 0 0.04em 0.42em rgb(var(--cast, 0 0 0) / var(--wide));
+}
+/* Thin words need more shadow than their size gives them. */
+.scene .k-small .shade { text-shadow: 0 0 0.06em rgb(var(--cast, 0 0 0) / var(--edge)), 0 0 0.14em rgb(var(--cast, 0 0 0) / var(--edge)), 0 0.03em 0.3em rgb(var(--cast, 0 0 0) / var(--soft-edge)), 0 0.04em 0.6em rgb(var(--cast, 0 0 0) / var(--wide)); }
+.scene.deep .k-accent, .scene.deep .k-artist { --cast: 255 255 255; }
+.scene.deep .k-accent .k-glow { text-shadow: 0 0 0.09em #fff, 0 0 0.26em #fff; }
 
 /* A new highlight colour fades in instead of jumping. */
 @property --accent { syntax: '<color>'; inherits: true; initial-value: #fff; }

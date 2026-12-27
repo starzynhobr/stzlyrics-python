@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { availableMonitors, getCurrentWindow, primaryMonitor, type Monitor } from '@tauri-apps/api/window'
 import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi'
-import { isOnTop, MODES, placeOf } from './modes'
+import { isOnTop, MODES, placeOf, sceneScale } from './modes'
 import { clamp } from './timing'
 import type { Place, Settings } from './types'
 
@@ -10,10 +10,10 @@ export async function monitorOf(settings: Settings): Promise<Monitor | null> {
   return all.find((monitor) => monitor.name === settings.monitor) ?? (await primaryMonitor()) ?? all[0] ?? null
 }
 
-/** Scale that applies the user's size without ever leaving the monitor. */
-export function sceneScale(settings: Settings, width: number, height: number): number {
-  const mode = MODES[settings.mode]
-  return Math.min(settings.size / 100, width / mode.width, height / mode.height)
+/** Size of the monitor the lyrics are on, in CSS pixels. */
+export async function screenOf(settings: Settings): Promise<{ width: number; height: number } | null> {
+  const monitor = await monitorOf(settings)
+  return monitor && { width: monitor.size.width / monitor.scaleFactor, height: monitor.size.height / monitor.scaleFactor }
 }
 
 let applied = ''

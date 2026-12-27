@@ -21,6 +21,12 @@ export const MODES: Record<Mode, ModeInfo> = {
   terminal: { width: 780, height: 400, place: { x: 50, y: 45 }, top: false, byWord: false, lead: 0 },
 }
 
+/** Scale that applies the user's size without ever leaving the monitor. */
+export function sceneScale(settings: Settings, width: number, height: number): number {
+  const mode = MODES[settings.mode]
+  return Math.min(settings.size / 100, width / mode.width, height / mode.height)
+}
+
 export const MODE_ORDER = Object.keys(MODES) as Mode[]
 export const placeOf = (settings: Settings, mode = settings.mode) => settings.places[mode] ?? MODES[mode].place
 export const isOnTop = (settings: Settings, mode = settings.mode) => settings.top[mode] ?? MODES[mode].top
