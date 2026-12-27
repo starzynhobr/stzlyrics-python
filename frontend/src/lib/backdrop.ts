@@ -39,21 +39,21 @@ export function contrastOver(light: number[], hex: string): number {
   return at(ratios.sort((a, b) => a - b), 0.25)
 }
 
-/** The same hue, step by step further from its usual tone in both directions. */
-function* tones({ hue, saturation }: Hue) {
-  for (let step = 1; step <= 7; step++) {
-    yield toHex(toRgb([hue, Math.min(0.9, Math.max(0.6, saturation) + step * 0.04), 0.9 - step * 0.09]))
-    if (step <= 4) yield toHex(toRgb([hue, Math.max(0.3, 0.6 - step * 0.08), 1]))
-  }
-}
+/** The same hue, step by step away from the backdrop, stopping before it turns black or white. */
+const tones = ({ hue, saturation }: Hue, deeper: boolean) =>
+  [1, 2, 3, 4].map((step) => toHex(toRgb(deeper ? [hue, Math.min(0.9, Math.max(0.6, saturation) + step * 0.04), 0.9 - step * 0.1] : [hue, 0.6 - step * 0.05, 1])))
 
-/** The wallpaper's main colour if it reads there, else another of its colours, else a deeper or lighter main one. */
+/**
+ * The wallpaper's main colour if it reads there, else another of its colours, else a deeper or lighter main one.
+ * Over middling wallpapers nothing contrasts that much: the best of its colours has to do, helped by the shadow.
+ */
 export function readableAccent(pixels: Uint8ClampedArray, light: number[], current: string | null = null): string | null {
   const hues = huesOf(pixels)
   if (!hues.length) return null
-  const candidates = [...hues.map(usualTone), ...tones(hues[0])]
-  const contrast = candidates.map((hex) => contrastOver(light, hex))
-  const found = candidates.findIndex((hex, i) => contrast[i] >= READABLE * (current && isNear(hex, current) ? STICKY : 1))
+  const deeper = at(light, 0.5) > 0.4
+  const candidates = [...hues.map(usualTone), ...hues.flatMap((hue) => tones(hue, deeper))]
+  const contrast = candidates.map((hex) => contrastOver(light, hex) / (current && isNear(hex, current) ? STICKY : 1))
+  const found = contrast.findIndex((value) => value >= READABLE)
   return candidates[found < 0 ? contrast.indexOf(Math.max(...contrast)) : found]
 }
 

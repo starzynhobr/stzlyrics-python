@@ -10,3 +10,4 @@ node_modules/
 src-tauri/backend/
 src-tauri/gen/
 src-tauri/target/
+promo/

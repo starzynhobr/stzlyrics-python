@@ -143,6 +143,14 @@ describe('accent', () => {
     expect(rgb[1]).toBeGreaterThan(0.5) // the yellow row, not the red around it
   })
 
+  it('stays colourful over middling wallpapers instead of turning black', () => {
+    for (const tone of [[150, 110, 190], [200, 140, 110], [110, 150, 120]]) {
+      const { accent, rgb } = choose(wall(tone, tone))
+      expect(luminance(rgb), accent).toBeGreaterThan(0.4)
+      expect(Math.max(...rgb) - Math.min(...rgb), accent).toBeGreaterThan(0.35)
+    }
+  })
+
   it('strengthens the shadow over bright wallpapers only', () => {
     expect(shadeOver([0, 0.01, 0.02])).toBeLessThan(1)
     expect(shadeOver([0.7, 0.8, 0.9])).toBeGreaterThan(1.8)

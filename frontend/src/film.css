@@ -1,0 +1,4 @@
+html, body { margin: 0; background: #000; overflow: hidden; }
+canvas { position: absolute; inset: 0; }
+.film-lyrics { position: absolute; left: 131.2px; top: 105px; transform: scale(1.48); transform-origin: 0 0; }
+.film-lyrics .scene { transition: --accent 0.35s; }
