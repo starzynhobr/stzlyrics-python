@@ -15,6 +15,8 @@ CLOCK_RAW_PROGRESS_EPSILON_SECONDS = 0.20
 # Positions already advanced to the poll time only carry a few ms of noise.
 CLOCK_LIVE_TOLERANCE_SECONDS = 0.03
 CLOCK_LIVE_GAIN = 0.35
+# Larger errors are corrected in one step: one visible jump instead of a burst of them.
+CLOCK_LIVE_JUMP_SECONDS = 0.30
 
 
 @dataclass(slots=True)
@@ -178,7 +180,7 @@ class PlaybackClock:
                     raw_ignored=True,
                 )
 
-        if abs(err) > self.seek_threshold_s:
+        if abs(err) > (CLOCK_LIVE_JUMP_SECONDS if live and prev_effective_playing else self.seek_threshold_s):
             self.anchor_pos = self._clamp_position(raw_pos)
             self.anchor_time = now
             self.is_playing = bool(self.is_playing)

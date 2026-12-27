@@ -28,7 +28,7 @@ export function startDemo(receive: (message: BackendMessage) => void) {
   receive({ type: 'cache', count: 214 })
   if (location.hash) receive({ type: 'desktop', pixels: location.hash.slice(1) })
   if (query.has('idle')) return
-  receive({ type: 'track', track: DEMO_TRACK })
+  receive({ type: 'track', track: { ...DEMO_TRACK, title: query.get('title') ?? DEMO_TRACK.title } })
   receive({ type: 'lyrics', status: 'synced', lines: DEMO_LINES })
   receive({ type: 'clock', position: Number(query.get('at') ?? 0), duration: DEMO_SECONDS, playing: !query.has('paused'), at: Date.now() / 1000 })
 }

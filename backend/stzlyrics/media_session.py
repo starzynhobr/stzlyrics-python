@@ -24,6 +24,9 @@ DEBUG_SAMPLE_SECONDS = 0.5
 MAX_THUMBNAIL_BYTES = 8 * 1024 * 1024
 # The art can arrive after the title, so it is read again a little later.
 COVER_READ_DELAYS = (0.0, 1.5, 4.0)
+# Windows sometimes fails to answer for a moment; only a lasting silence means nothing is playing.
+MISSED_POLLS_ALLOWED = 4
+NEW_TRACK_SECONDS = 5.0
 
 
 def _timespan_to_seconds(value: Any) -> float:
@@ -130,6 +133,9 @@ class LivePosition:
         self._playing: bool | None = None
         self._since: datetime | None = None
         self._measured: Any = None
+        self._anchor: Any = None
+        self._position = 0.0
+        self._new_track_at: datetime | None = None
 
     def resolve(
         self, position: float, duration: float, playing: bool, measured_at: Any, track: str,
@@ -137,15 +143,26 @@ class LivePosition:
     ) -> tuple[float, bool]:
         # Right after resuming or changing track the timeline can still carry its old
         # timestamp: time before the change was not played.
-        if (self._playing is False and playing) or (self._track and track != self._track):
+        changed = bool(self._track) and track != self._track
+        fresh = measured_at != self._measured
+        # Spotify at times publishes an old position again under a new timestamp. While playing the
+        # position has to move, so that says nothing new: following it would replay the same seconds.
+        repeated = fresh and playing and self._playing is True and not changed and position == self._position
+        if (self._playing is False and playing) or changed:
             self._since = now
-        if measured_at != self._measured:
+        if changed:
+            self._new_track_at = now
+        if fresh and not repeated:
+            self._new_track_at = None
             self._since = None  # a fresh measurement already accounts for the change
-        self._playing, self._track, self._measured = playing, track, measured_at
+            self._anchor = measured_at
+        self._playing, self._track, self._measured, self._position = playing, track, measured_at, position
         if not playing or not isinstance(measured_at, datetime):
             return position, False
+        if self._since is not None and self._new_track_at is not None and position > NEW_TRACK_SECONDS:
+            position = 0.0  # still the end of the previous track
         try:
-            start = measured_at if self._since is None else max(measured_at, self._since)
+            start = self._anchor if self._since is None else max(self._anchor, self._since)
             age = (now - start).total_seconds()
         except TypeError:
             return position, False
@@ -215,7 +232,9 @@ class MediaSessionService:
             self._on_state(MediaState.empty())
             return
 
+        missed = 0
         while not self._stop_event.is_set():
+            state: MediaState | None = None
             try:
                 poll_started = time.monotonic()
                 gap_ms = 0.0
@@ -225,10 +244,15 @@ class MediaSessionService:
                 state = await self._poll_once(manager)
                 poll_elapsed_ms = max(0.0, (time.monotonic() - poll_started) * 1000.0)
                 self._emit_poll_debug_log(state, poll_elapsed_ms=poll_elapsed_ms, poll_gap_ms=gap_ms)
-                self._on_state(state)
             except Exception as exc:  # pragma: no cover - runtime-specific
                 self._on_error(f"Erro no polling GSMTC: {exc}")
-                self._on_state(MediaState.empty())
+            if state is not None and state.is_active:
+                missed = 0
+                self._on_state(state)
+            else:
+                missed += 1
+                if missed > MISSED_POLLS_ALLOWED:
+                    self._on_state(MediaState.empty())
             await asyncio.sleep(self._poll_interval_ms / 1000.0)
 
     async def _poll_once(self, manager: Any) -> MediaState:

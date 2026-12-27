@@ -1,7 +1,8 @@
 /** Differences below this are absorbed silently; above it, running animations restart in place. */
 const JUMP_SECONDS = 0.12
 
-const wall = () => (performance.timeOrigin + performance.now()) / 1000
+/** Same clock as the backend. performance.now() drifts away from it over days and across sleep. */
+const wall = () => Date.now() / 1000
 
 /** Song position, extrapolated between the backend's reports. */
 export class Clock {
@@ -27,9 +28,14 @@ export class Clock {
     this.duration = message.duration
     this.playing = message.playing
     if (changed || Math.abs(this.now() - before) > JUMP_SECONDS) {
-      this.version++
-      this.listeners.forEach((listener) => listener())
+      this.refresh()
     }
+  }
+
+  /** Rebuild whatever is animating, after a time in which the window could not keep up. */
+  refresh() {
+    this.version++
+    this.listeners.forEach((listener) => listener())
   }
 
   subscribe = (listener: () => void) => {

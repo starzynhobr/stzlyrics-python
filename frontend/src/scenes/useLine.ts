@@ -3,6 +3,9 @@ import type { Clock } from '../lib/clock'
 import { lineEnd, lineIndexAt } from '../lib/timing'
 import type { Line } from '../lib/types'
 
+/** The clock is corrected while a line waits for the next one, so never sleep longer than this. */
+const RECHECK_MS = 1000
+
 export interface Song {
   artist: string
   title: string
@@ -45,7 +48,7 @@ export function useLine(song: Song, clock: Clock, offset: number): Now {
       const index = find()
       setShown((was) => (was.index === index ? was : { ...was, index, advanced: index === was.index + 1 }))
       const next = lines[index + 1]
-      if (clock.playing && next) timer = window.setTimeout(tick, Math.max(4, (next.start - clock.now() - offset) * 1000))
+      if (clock.playing && next) timer = window.setTimeout(tick, Math.min(RECHECK_MS, Math.max(4, (next.start - clock.now() - offset) * 1000)))
     }
     tick()
     return () => clearTimeout(timer)

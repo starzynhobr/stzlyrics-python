@@ -1,5 +1,5 @@
 import { Fragment, memo, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { compose, composeTitle, shortTitle, STAGE, voiceFor, type Item, type Poster, type Voice } from '../lib/compose'
+import { compose, composeTitle, plan, shortTitle, STAGE, voiceFor, type Item, type Poster, type Voice } from '../lib/compose'
 import { baselineOf, family, measureText, measureWord } from '../lib/measure'
 import { timedWords, type TimedWord } from '../lib/timing'
 import type { SceneProps } from './Scene'
@@ -13,26 +13,46 @@ function wordStyle(item: Item, voice: Voice): CSSProperties {
     left: item.x, top: item.baseline - baselineOf(voice, item.small) * item.px, fontSize: item.px, fontFamily: family(voice, item.small),
     fontWeight: item.small ? (voice.smallItalic ? 400 : 500) : voice.weight, fontStyle: item.small && voice.smallItalic ? 'italic' : undefined,
     letterSpacing: item.small && voice.smallSpacing ? `${voice.smallSpacing}em` : undefined,
-    color: item.accent ? 'var(--accent)' : 'var(--text)', transform: item.tilt ? `rotate(${item.tilt}deg)` : undefined,
+    color: item.chip ? `var(--on-${item.accent ? 'accent' : 'text'})` : item.accent ? 'var(--accent)' : 'var(--text)', transform: item.tilt ? `rotate(${item.tilt}deg)` : undefined,
   }
 }
 
-const wordClass = (item: Item) => `k-word${item.accent ? ' k-accent' : ''}${item.small ? ' k-small' : ''}`
+const wordClass = (item: Item) => `k-word${item.accent ? ' k-accent' : ''}${item.small ? ' k-small' : ''}${item.chip ? ' k-chip' : ''}`
 
 const Outline = ({ children, color = 'var(--text)' }: { children: string; color?: string }) => (
   <span className="k-ink" style={{ color: 'transparent', WebkitTextStroke: `2px ${color}` }}>{children}</span>
 )
 
+/** Scripts whose letters join or combine must stay whole. */
+const SEPARABLE = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{N}\p{P}]+$/u
+
+/** The letters on their own; their shadow lies below all of them, or it would darken the one before. */
+function Letters({ text, voice, small, enter, shade }: { text: string; voice: Voice; small: boolean; enter: number; shade: boolean }) {
+  const chars = [...text]
+  const wide = (from: number, to: number) => measureWord(chars.slice(from, to).join(''), voice, small)
+  // Apart, letters lose their kerning; give each pair its own back.
+  const kern = (i: number) => (i ? wide(i - 1, i + 1) - wide(i - 1, i) - wide(i, i + 1) : 0)
+  const step = Math.min(0.035, enter / chars.length)
+  return (
+    <>
+      {shade && <span className="k-under shade" aria-hidden>{text}</span>}
+      <span className="k-ink">{chars.map((char, i) => <i key={i} className="k-letter" style={{ '--i': `${(i * step).toFixed(3)}s`, marginLeft: `${kern(i).toFixed(4)}em` } as CSSProperties}>{char}</i>)}</span>
+    </>
+  )
+}
+
 /** One word, entering at its own moment. */
-function Word({ item, voice, at, next, shade }: { item: Item; voice: Voice; at: number; next: number; shade: boolean }) {
+function Word({ item, voice, at, next, shade, leaves }: { item: Item; voice: Voice; at: number; next: number; shade: boolean; leaves: boolean }) {
   // Quick words enter quicker, so each one lands before the next arrives.
   const enter = Math.max(0.15, Math.min(ENTER, (next - at) * 1.5))
   const vars = { '--at': `${at}s`, '--off': `${next}s`, '--enter': `${enter}s` } as CSSProperties
+  const move = item.move === 'letters' && !SEPARABLE.test(item.text) ? 'rise' : item.move
   return (
-    <span className={wordClass(item)} style={{ ...wordStyle(item, voice), ...vars }}>
-      <span className={`k-move k-${item.move}`}>
-        <span className="k-glow" aria-hidden>{item.text}</span>
-        {item.outline ? <Outline>{item.text}</Outline> : <span className={shade ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
+    <span className={`${wordClass(item)}${leaves ? ' k-cut' : ''}`} style={{ ...wordStyle(item, voice), ...vars }}>
+      <span className={`k-move k-${move}`}>
+        {!item.chip && <span className="k-glow" aria-hidden>{item.text}</span>}
+        {move === 'glitch' && ['a', 'b'].map((side) => <span key={side} className={`k-split k-split-${side}`} aria-hidden>{item.text}</span>)}
+        {move === 'letters' ? <Letters text={item.text} voice={voice} small={item.small} enter={enter} shade={shade} /> : item.outline ? <Outline>{item.text}</Outline> : <span className={shade && !item.chip ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
         {item.move === 'block' && <i className="k-bar" />}
       </span>
     </span>
@@ -42,7 +62,7 @@ function Word({ item, voice, at, next, shade }: { item: Item; voice: Voice; at: 
 function Words({ poster, voice, words, now, shade }: { poster: Poster; voice: Voice; words: TimedWord[]; now: Now; shade: boolean }) {
   const first = now.until(words[0].start)
   return (
-    <div className="k-poster">
+    <div className="k-poster" style={{ rotate: `${poster.tilt ?? 0}deg` }}>
       {poster.echo && [-1, 1].map((side) => (
         <div key={side} className="k-echo" style={{ top: side * poster.echo!, animationDelay: `${first - 0.1}s`, '--from': `${-side * poster.echo! * 0.45}px` } as CSSProperties}>
           {poster.items.map((item) => (
@@ -51,7 +71,7 @@ function Words({ poster, voice, words, now, shade }: { poster: Poster; voice: Vo
         </div>
       ))}
       {poster.items.map((item) => (
-        <Word key={item.index} item={item} voice={voice} at={now.until(words[item.index].start)} next={now.until(words[item.index].next)} shade={shade} />
+        <Word key={item.index} item={item} voice={voice} at={now.until(words[item.index].start)} next={now.until(words[item.index].next)} shade={shade} leaves={Boolean(poster.solo) && item.index < words.length - 1} />
       ))}
       {poster.rule && (
         <i className="k-rule" style={{ left: poster.rule.x, top: poster.rule.y, width: poster.rule.width, animationDelay: `${now.until(words.at(-1)!.start) + 0.3}s` }} />
@@ -60,13 +80,15 @@ function Words({ poster, voice, words, now, shade }: { poster: Poster; voice: Vo
   )
 }
 
+const EXITS = ['grow', 'up', 'blur', 'side', 'fall']
+
 /** The finished line, on its way out. */
-const Leaving = memo(function Leaving({ poster, voice, shade }: { poster: Poster; voice: Voice; shade: boolean }) {
+const Leaving = memo(function Leaving({ poster, voice, shade, index }: { poster: Poster; voice: Voice; shade: boolean; index: number }) {
   return (
-    <div className="k-poster k-leave">
-      {poster.items.map((item) => (
+    <div className={`k-poster k-leave k-leave-${EXITS[index % EXITS.length]}`} style={{ rotate: `${poster.tilt ?? 0}deg` }}>
+      {(poster.solo ? poster.items.slice(-1) : poster.items).map((item) => (
         <span key={item.index} className={wordClass(item)} style={wordStyle(item, voice)}>
-          {item.outline ? <Outline>{item.text}</Outline> : <span className={shade ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
+          {item.outline ? <Outline>{item.text}</Outline> : <span className={shade && !item.chip ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
         </span>
       ))}
     </div>
@@ -132,6 +154,10 @@ export function Kinetic(props: SceneProps) {
   const { song, now, settings, playing } = props
   const shade = settings.shadow && !settings.stage
   const voice = useMemo(() => voiceFor(song.artist, song.title), [song.artist, song.title])
+  const layouts = useMemo(() => plan(song.lines.map((line, i) => {
+    const words = line.text ? timedWords(line, song.lines[i + 1]?.start ?? line.start + 5) : []
+    return { words: words.map((word) => word.text), gap: Math.min(...words.slice(0, -1).map((word) => word.next - word.start)) }
+  }), `${song.artist}|${song.title}`), [song.lines, song.artist, song.title])
   const { words, poster, last } = useMemo(() => {
     const texts = (index: number) => {
       const line = song.lines[index]
@@ -139,14 +165,14 @@ export function Kinetic(props: SceneProps) {
     }
     const words = texts(now.index)
     const before = now.advanced ? texts(now.index - 1) : []
-    const lay = (list: TimedWord[], index: number) => (list.length ? compose(list.map((w) => w.text), voice, index, measureWord) : null)
+    const lay = (list: TimedWord[], index: number) => (list.length ? compose(list.map((w) => w.text), voice, layouts[index], measureWord) : null)
     return { words, poster: lay(words, now.index), last: lay(before, now.index - 1) }
-  }, [now, song.lines, voice])
+  }, [now, song.lines, voice, layouts])
 
   return (
     <>
       {settings.stage && <Backdrop title={shortTitle(song.title)} position={now.start - now.until(now.start)} playing={playing} poster={poster} words={words} now={now} />}
-      {last && <Leaving key={`out${now.key}`} poster={last} voice={voice} shade={shade} />}
+      {last && <Leaving key={`out${now.key}`} poster={last} voice={voice} shade={shade} index={now.index} />}
       {poster ? (
         <Fragment key={now.key}>
           <div className="k-camera" style={{ '--side': now.index % 2 ? 1 : -1, animationDuration: `${Math.max(1, now.end - now.start)}s`, animationDelay: `${now.until(now.start)}s` } as CSSProperties}>

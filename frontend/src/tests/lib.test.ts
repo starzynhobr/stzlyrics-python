@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accentFromPixels, hexToRgb, inkOn, luminance, SteadyAccent } from '../lib/accent'
 import { contrastOver, lightBehind, readableAccent, shadeOver } from '../lib/backdrop'
 import { Clock } from '../lib/clock'
-import { compose, crc32, emphasis, shortTitle, STAGE, VOICES, type Measure } from '../lib/compose'
+import { compose, crc32, emphasis, LAYOUT_NAMES, plan, shortTitle, STAGE, VOICES, type Measure } from '../lib/compose'
 import { lineEnd, lineIndexAt, paceStarts, splitWords, timedWords } from '../lib/timing'
 import type { Line, Settings } from '../lib/types'
 
@@ -46,18 +46,39 @@ describe('compose', () => {
     'a b c d e f g h i j k l m n o p q r s t', 'Supercalifragilisticexpialidocious', 'x'.repeat(90), 'one two three four five six seven eight nine ten eleven twelve']
 
   it('keeps every word on the stage, in every layout and voice', () => {
-    for (const voice of VOICES) for (const text of samples) for (let index = 0; index < 12; index++) {
+    for (const voice of VOICES) for (const text of samples) for (let song = 0; song < 40; song++) {
       const words = text.split(' ')
-      const { items } = compose(words, voice, index, measure)
+      const [choice] = plan([{ words, gap: 0.4 }], `${song}`)
+      const { items } = compose(words, voice, choice, measure)
+      const index = `${choice.name}/${choice.seed}`
       expect(items.map((i) => i.index).sort((a, b) => a - b)).toEqual(words.map((_, i) => i))
       expect(items.filter((i) => i.accent)).toHaveLength(1)
       for (const i of items) {
+        if (i.tilt === -90) {
+          // On its side: its width runs up the stage.
+          expect(i.width).toBeLessThanOrEqual(STAGE.height)
+          expect(i.x + i.width / 2 - i.px / 2).toBeGreaterThanOrEqual(0)
+          expect(i.x + i.width / 2 + i.px / 2).toBeLessThanOrEqual(STAGE.width)
+          continue
+        }
         expect(i.x, `${text} #${index}`).toBeGreaterThanOrEqual(0)
         expect(i.x + i.width).toBeLessThanOrEqual(STAGE.width)
         expect(i.baseline).toBeLessThanOrEqual(STAGE.height)
         expect(i.baseline - i.px * 0.7).toBeGreaterThanOrEqual(-1)
       }
     }
+  })
+
+  it('varies the compositions of a song and never repeats one in a row', () => {
+    const texts = ['You stay in my head', 'Break out now', 'I prayed that you would be gone', 'Nothing left to say tonight', 'We run into the fire']
+    const lines = Array.from({ length: 60 }, (_, i) => ({ words: texts[i % texts.length].split(' '), gap: 0.35 }))
+    const names = plan(lines, 'song').map((choice) => choice.name)
+    names.slice(1).forEach((name, i) => expect(name).not.toBe(names[i]))
+    expect(new Set(names).size).toBe(LAYOUT_NAMES.length)
+    expect(plan(lines, 'song').map((choice) => choice.name)).toEqual(names)
+    expect(plan(lines, 'another').map((choice) => choice.name)).not.toEqual(names)
+    // Words that rush by never get the stage one at a time.
+    expect(plan(lines.map((one) => ({ ...one, gap: 0.13 })), 'song').some((choice) => choice.name === 'solo')).toBe(false)
   })
 
   it('puts the colour on a meaningful word', () => {
@@ -78,7 +99,7 @@ describe('clock', () => {
 
   it('advances while playing and only flags real jumps', () => {
     vi.useFakeTimers({ toFake: ['performance', 'Date'] })
-    const wall = () => (performance.timeOrigin + performance.now()) / 1000
+    const wall = () => Date.now() / 1000
     const clock = new Clock()
     clock.report({ position: 10, duration: 200, playing: true, at: wall() })
     expect(clock.version).toBe(1)

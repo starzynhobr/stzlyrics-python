@@ -1,4 +1,6 @@
 @font-face { font-family: 'Anton'; src: url('./assets/fonts/Anton-Regular.ttf'); }
 @font-face { font-family: 'Archivo Black'; src: url('./assets/fonts/ArchivoBlack-Regular.ttf'); }
 @font-face { font-family: 'Barlow Condensed'; font-weight: 500; src: url('./assets/fonts/BarlowCondensed-Medium.ttf'); }
+@font-face { font-family: 'DM Serif Display'; src: url('./assets/fonts/DMSerifDisplay-Regular.ttf'); }
+@font-face { font-family: 'Unbounded'; font-weight: 200 900; src: url('./assets/fonts/Unbounded.ttf'); }
 @font-face { font-family: 'Instrument Serif'; font-style: italic; src: url('./assets/fonts/InstrumentSerif-Italic.ttf'); }

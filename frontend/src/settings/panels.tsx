@@ -1,5 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import { availableMonitors } from '@tauri-apps/api/window'
+import { availableMonitors, primaryMonitor } from '@tauri-apps/api/window'
 import { useEffect, useState } from 'react'
 import { strings } from '../lib/i18n'
 import { isOnTop, MODE_ORDER, MODES, placeOf } from '../lib/modes'
@@ -93,15 +93,72 @@ export function ColorsPanel({ state, settings, t, change }: PanelProps) {
   )
 }
 
-export function PlacePanel({ settings, t, change }: PanelProps) {
-  const [monitors, setMonitors] = useState<string[]>([])
+interface Display {
+  name: string
+  main: boolean
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const byPosition = (a: Display, b: Display) => a.x - b.x || a.y - b.y
+
+/** The connected monitors, looked up again whenever the window gets the focus. */
+function useDisplays(): Display[] {
+  const [displays, setDisplays] = useState<Display[]>(() => (isTauri() ? [] : JSON.parse(new URLSearchParams(location.search).get('displays') ?? '[]')))
   useEffect(() => {
-    if (isTauri()) void availableMonitors().then((all) => setMonitors(all.map((monitor) => monitor.name ?? '').filter(Boolean)))
+    if (!isTauri()) return
+    const read = async () => {
+      const [all, main] = await Promise.all([availableMonitors(), primaryMonitor()])
+      setDisplays(all.filter((one) => one.name).map((one) => ({ name: one.name!, main: one.name === main?.name, x: one.position.x, y: one.position.y, width: one.size.width, height: one.size.height })).sort(byPosition))
+    }
+    void read()
+    const again = () => void read()
+    window.addEventListener('focus', again)
+    return () => window.removeEventListener('focus', again)
   }, [])
+  return displays
+}
+
+/** The monitors as they stand on the desk; pick the one the lyrics go to. */
+function Displays({ displays, settings, t, change }: { displays: Display[] } & Pick<PanelProps, 'settings' | 't' | 'change'>) {
+  const left = Math.min(...displays.map((one) => one.x))
+  const top = Math.min(...displays.map((one) => one.y))
+  const width = Math.max(...displays.map((one) => one.x + one.width)) - left
+  const height = Math.max(...displays.map((one) => one.y + one.height)) - top
+  const current = displays.find((one) => one.name === settings.monitor) ?? displays.find((one) => one.main)
+  return (
+    <div role="group" aria-label={t.monitor}>
+      <span className="mb-2 block font-semibold">{t.monitor}</span>
+      <div className="relative w-full" style={{ aspectRatio: `${width} / ${height}` }}>
+        {displays.map((one) => {
+          const on = one === current
+          const number = one.name.match(/\d+$/)?.[0] ?? one.name
+          return (
+            <button key={one.name} aria-pressed={on} aria-label={`${t.monitor} ${number}${one.main ? `, ${t.mainMonitor}` : ''}`}
+              onClick={() => change({ monitor: one.main ? null : one.name })}
+              className="absolute p-[3px]"
+              style={{ left: `${((one.x - left) / width) * 100}%`, top: `${((one.y - top) / height) * 100}%`, width: `${(one.width / width) * 100}%`, height: `${(one.height / height) * 100}%` }}>
+              <span className={`flex size-full flex-col items-center justify-center overflow-hidden border-3 border-ink ${on ? 'bg-ink text-paper' : 'hover:bg-ink/15'}`}>
+                <span className="font-poster text-3xl leading-tight">{number}</span>
+                {one.main && <span className="text-sm">{t.mainMonitor}</span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+export function PlacePanel({ settings, t, change }: PanelProps) {
+  const displays = useDisplays()
   const { mode } = settings
   const place = placeOf(settings)
   return (
     <>
+      {displays.length > 1 && <Displays displays={displays} settings={settings} t={t} change={change} />}
       <Heading>{t.placeTitle}</Heading>
       <p className="max-w-[44ch]">{t.placeText}</p>
       <div className="grid grid-cols-3 gap-1.5 bg-ink p-1.5">
@@ -112,10 +169,6 @@ export function PlacePanel({ settings, t, change }: PanelProps) {
             className={`h-12 text-paper shadow-[inset_0_0_0_1px_var(--paper)] hover:bg-paper/40 ${on ? 'bg-paper' : ''}`} />
         }))}
       </div>
-      {monitors.length > 1 && (
-        <Select label={t.monitor} value={settings.monitor ?? ''} onChange={(monitor) => change({ monitor: monitor || null })}
-          options={[['', t.mainMonitor], ...monitors.map((name): [string, string] => [name, name.replace(/^\\\\\.\\/, '')])]} />
-      )}
       <div>
         <Toggle label={t.snap} hint={t.snapHint} on={settings.snap} onChange={(snap) => change({ snap })} />
         <Toggle label={t.top} hint={t.topHint} on={isOnTop(settings)} onChange={(on) => change({ top: { ...settings.top, [mode]: on } })} />

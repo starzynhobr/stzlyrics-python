@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { hexToRgb, luminance } from '../lib/accent'
+import { hexToRgb, inkOn, luminance } from '../lib/accent'
 import type { Clock } from '../lib/clock'
 import { MODES, offsetOf } from '../lib/modes'
 import type { Settings } from '../lib/types'
@@ -30,7 +30,7 @@ export function Scene({ song, settings, accent, shade, clock }: { song: Song; se
   const { mode } = settings
   const now = useLine(song, clock, offsetOf(settings))
   const View = VIEWS[mode]
-  const style = { width: MODES[mode].width, height: MODES[mode].height, '--accent': accent, '--shade': shade, '--text': settings.text, ...(mode === 'terminal' && PAPER[settings.night ? 'night' : 'day']) }
+  const style = { width: MODES[mode].width, height: MODES[mode].height, '--accent': accent, '--shade': shade, '--text': settings.text, '--on-accent': inkOn(accent), '--on-text': inkOn(settings.text), ...(mode === 'terminal' && PAPER[settings.night ? 'night' : 'day']) }
   // A black shadow would swallow a deep highlight, so that one gets a light halo.
   const deep = luminance(hexToRgb(accent)) < 0.18
   return (

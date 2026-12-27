@@ -43,4 +43,4 @@ export function baselineOf(voice: Voice, small: boolean): number {
 
 /** Widths are only right once the bundled fonts are in. */
 export const fontsReady = () =>
-  Promise.all(['500 20px "Barlow Condensed"', '20px "Anton"', '20px "Archivo Black"', 'italic 20px "Instrument Serif"'].map((f) => document.fonts.load(f)))
+  Promise.all(['500 20px "Barlow Condensed"', '20px "Anton"', '20px "Archivo Black"', '20px "DM Serif Display"', '800 20px "Unbounded"', 'italic 20px "Instrument Serif"'].map((f) => document.fonts.load(f)))

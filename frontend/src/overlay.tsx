@@ -75,6 +75,8 @@ function Overlay() {
 }
 
 if (desktop) {
+  // Covered by a full-screen window the overlay sleeps; catch up at once when it is back.
+  document.addEventListener('visibilitychange', () => document.hidden || clock.refresh())
   void listen<string>('tray', ({ payload }) => {
     const { settings } = getState()
     if (payload === 'toggle' && settings) updateSettings({ visible: !settings.visible })

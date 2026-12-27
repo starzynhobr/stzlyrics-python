@@ -57,3 +57,34 @@ def test_resume_is_immediate_and_exact_when_the_player_stamps_it():
     clock.apply_state(MediaState("A", "T", 29.0, 200.0, "Paused", "x", True), now_mono=99.0)
     clock.apply_state(state(29.25), now_mono=100.0)
     assert clock.is_playing and clock.estimated_position(100.5) == pytest.approx(29.75)
+
+
+def test_an_old_position_published_again_does_not_replay_the_song():
+    live = LivePosition()
+    # The player keeps saying 30.0 with a new timestamp every 4.5 s while the song goes on.
+    for step in range(60):
+        now = step * 0.3
+        position, is_live = live.resolve(30.0, 200.0, True, at(now // 4.5 * 4.5), "t", at(now))
+        assert is_live and position == pytest.approx(30.0 + now)
+    # A real seek is followed at once.
+    assert live.resolve(90.0, 200.0, True, at(18), "t", at(18.1))[0] == pytest.approx(90.1)
+
+
+def test_new_track_starts_at_zero_while_the_timeline_is_still_the_old_one():
+    live = LivePosition()
+    live.resolve(180.0, 200.0, True, at(0), "old", at(1))
+    assert live.resolve(180.0, 200.0, True, at(0), "new", at(2))[0] == pytest.approx(0.0)
+    assert live.resolve(180.0, 200.0, True, at(0), "new", at(3))[0] == pytest.approx(1.0)
+    assert live.resolve(3.5, 220.0, True, at(4), "new", at(4.2))[0] == pytest.approx(3.7)
+
+
+def test_a_late_clock_is_corrected_in_one_step():
+    clock = PlaybackClock()
+    clock.apply_state(state(10.0), now_mono=100.0)
+    jumps, before = 0, 10.0
+    for step in range(1, 15):
+        clock.apply_state(state(9.0 + step * 0.3), now_mono=100.0 + step * 0.3)
+        now = clock.estimated_position(100.0 + step * 0.3)
+        jumps += abs(now - before - 0.3) > 0.12
+        before = now
+    assert jumps == 1
