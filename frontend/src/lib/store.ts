@@ -1,12 +1,14 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { useSyncExternalStore } from 'react'
-import { accentFromCover } from './accent'
+import { accentFromCover, accentFromPixels, SteadyAccent } from './accent'
 import { Clock } from './clock'
 import { startDemo } from './demo'
 import type { BackendMessage, Line, LyricsStatus, Settings, Track } from './types'
 
 export const BRAND = '#e79bf5'
+/** For wallpapers without a colour of their own. */
+const NEUTRAL = '#f4f0e8'
 
 export interface State {
   settings: Settings | null
@@ -14,6 +16,7 @@ export interface State {
   cover: string | null
   /** Colour of the current cover; the brand colour when there is none. */
   coverAccent: string
+  desktopAccent: string
   status: LyricsStatus
   lines: Line[]
   cacheCount: number
@@ -23,10 +26,11 @@ export interface State {
 export const clock = new Clock()
 
 let state: State = {
-  settings: null, track: null, cover: null, coverAccent: BRAND, status: 'idle', lines: [], cacheCount: 0, fatal: null,
+  settings: null, track: null, cover: null, coverAccent: BRAND, desktopAccent: NEUTRAL, status: 'idle', lines: [], cacheCount: 0, fatal: null,
 }
 const listeners = new Set<() => void>()
 let unconfirmed = 0
+const desktop = new SteadyAccent()
 
 function patch(change: Partial<State>) {
   state = { ...state, ...change }
@@ -49,6 +53,12 @@ function receive(message: BackendMessage) {
       const apply = (accent: string | null) => state.cover === url && patch({ coverAccent: accent ?? BRAND })
       if (url) accentFromCover(url).then(apply, () => apply(null))
       else apply(null)
+      break
+    }
+    case 'desktop': {
+      const pixels = Uint8ClampedArray.from(atob(message.pixels), (char) => char.charCodeAt(0))
+      const accent = desktop.update(accentFromPixels(pixels)) ?? NEUTRAL
+      if (accent !== state.desktopAccent) patch({ desktopAccent: accent })
       break
     }
     case 'lyrics':
@@ -82,6 +92,11 @@ export function updateSettings(change: Partial<Settings>) {
 
 export const reloadLyrics = () => send({ cmd: 'reload' })
 export const clearCache = () => send({ cmd: 'clear_cache' })
+/** The highlight colour in use, whatever it follows. */
+export function accentOf({ settings, coverAccent, desktopAccent }: State): string {
+  return settings?.accent === 'desktop' ? desktopAccent : (settings?.accent ?? coverAccent)
+}
+
 export const getState = () => state
 
 const subscribe = (listener: () => void) => {

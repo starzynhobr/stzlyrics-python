@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { accentFromPixels, inkOn } from '../lib/accent'
+import { accentFromPixels, inkOn, SteadyAccent } from '../lib/accent'
 import { Clock } from '../lib/clock'
 import { compose, crc32, emphasis, shortTitle, STAGE, VOICES, type Measure } from '../lib/compose'
 import { lineEnd, lineIndexAt, paceStarts, splitWords, timedWords } from '../lib/timing'
@@ -102,6 +102,12 @@ describe('accent', () => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(green.slice(i, i + 2), 16))
     expect(g).toBeGreaterThan(r)
     expect(g).toBeGreaterThan(b)
+  })
+
+  it('ignores flashes of an animated wallpaper but follows a lasting change', () => {
+    const steady = new SteadyAccent()
+    const seen = ['#e67729', '#e67b30', '#4fa0e6', '#e67729', '#4fa0e6', '#50a2e6'].map((color) => steady.update(color))
+    expect(seen).toEqual(['#e67729', '#e67729', '#e67729', '#e67729', '#e67729', '#50a2e6'])
   })
 
   it('writes dark on light colours and white on dark ones', () => {

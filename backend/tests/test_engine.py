@@ -9,6 +9,7 @@ from stzlyrics.engine import Engine, cover_url
 from stzlyrics.lrclib_client import LrclibResult
 from stzlyrics.media_session import MediaState
 from stzlyrics.settings import Settings
+from stzlyrics.wallpaper import SIDE, sample_wallpaper
 
 LRC = "[00:01.000]<00:01.000>one <00:01.500>two<00:02.000>\n[00:05.000]end"
 
@@ -114,6 +115,31 @@ def test_settings_reject_bad_values_one_by_one(tmp_path):
     assert again.values["top"] == {"karaoke": True} and "nope" not in again.values
     (tmp_path / "settings.json").write_text("{broken", encoding="utf-8")
     assert Settings(tmp_path / "settings.json").values["mode"] == "kinetic"
+
+
+def test_wallpaper_is_read_only_while_the_accent_follows_it(make, monkeypatch):
+    reads = []
+    monkeypatch.setattr("stzlyrics.engine.WALLPAPER_SECONDS", 0.02)
+    monkeypatch.setattr("stzlyrics.engine.sample_wallpaper", lambda monitor: reads.append(monitor) or bytes([len(reads) > 3]) * 4)
+    engine, sent = make()
+    engine.media.start = lambda: None
+    engine.start()
+    time.sleep(0.1)
+    assert not reads
+    engine.handle({"cmd": "set", "patch": {"accent": "desktop"}})
+    time.sleep(0.4)
+    assert len(reads) > 4
+    assert len([m for m in sent if m["type"] == "desktop"]) == 2  # only when the picture changes
+    engine.handle({"cmd": "set", "patch": {"accent": "#ff0000"}})
+    time.sleep(0.1)
+    count = len(reads)
+    time.sleep(0.1)
+    assert len(reads) == count
+
+
+def test_wallpaper_pixels_have_the_expected_shape():
+    pixels = sample_wallpaper()
+    assert pixels is None or len(pixels) == SIDE * SIDE * 4
 
 
 def test_cover_url_only_accepts_images():

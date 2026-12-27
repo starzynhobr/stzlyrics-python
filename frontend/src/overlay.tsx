@@ -7,7 +7,7 @@ import { layoutOverlay, placeFromWindow, raiseOverlay } from './lib/desktop'
 import { fontsReady } from './lib/measure'
 import { isOnTop } from './lib/modes'
 import { useSong } from './lib/song'
-import { clock, connect, getState, reloadLyrics, updateSettings, useStore } from './lib/store'
+import { accentOf, clock, connect, getState, reloadLyrics, updateSettings, useStore } from './lib/store'
 import './overlay.css'
 import { Scene } from './scenes/Scene'
 
@@ -61,7 +61,7 @@ function Overlay() {
   }
   return (
     <div id="frame" className={settings.through ? '' : 'movable'} style={{ transform: `scale(${scale})`, width: 'fit-content' }} onPointerDown={grab}>
-      {visible && <Scene song={song} settings={settings} accent={settings.accent ?? state.coverAccent} clock={clock} />}
+      {visible && <Scene song={song} settings={settings} accent={accentOf(state)} clock={clock} />}
     </div>
   )
 }

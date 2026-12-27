@@ -48,7 +48,8 @@ SCHEMA: dict[str, tuple[Any, Callable[[Any], bool]]] = {
     "size": (100, _number(40, 250)),
     "stage": (False, _boolean),
     "night": (False, _boolean),
-    "accent": (None, lambda value: value is None or _color(value)),  # None follows the album cover
+    # None follows the album cover, "desktop" the wallpaper; anything else is a fixed colour.
+    "accent": (None, lambda value: value in (None, "desktop") or _color(value)),
     "text": ("#ffffff", _color),
     "shadow": (True, _boolean),
     # Percent of the free space of the monitor, so places survive resolution changes.

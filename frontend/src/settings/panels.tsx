@@ -3,7 +3,7 @@ import { availableMonitors } from '@tauri-apps/api/window'
 import { useEffect, useState } from 'react'
 import { strings } from '../lib/i18n'
 import { isOnTop, MODE_ORDER, MODES, placeOf } from '../lib/modes'
-import { clearCache, type State } from '../lib/store'
+import { accentOf, clearCache, type State } from '../lib/store'
 import type { Language, Settings } from '../lib/types'
 import { Choice, Heading, Select, Slider, Toggle } from './controls'
 
@@ -52,24 +52,36 @@ export function StylePanel({ settings, t, change }: PanelProps) {
 const ACCENTS = ['#ffd84d', '#ff8fb3', '#8fb7ff', '#f4f0e8']
 
 export function ColorsPanel({ state, settings, t, change }: PanelProps) {
-  const own = settings.accent && !ACCENTS.includes(settings.accent) ? settings.accent : null
-  const options = [{ value: null as string | null, color: state.coverAccent, name: t.cover }, ...ACCENTS.map((color, i) => ({ value: color, color, name: t.accents[i] }))]
+  const { accent } = settings
+  const source = accent === null ? 'cover' : accent === 'desktop' ? 'desktop' : 'fixed'
+  const [, title, text] = t.colorSources[source]
+  // Fixing the colour starts from the one on screen, so nothing jumps.
+  const pick = { cover: null, desktop: 'desktop', fixed: accentOf(state) }
   return (
     <>
-      <Heading>{t.colorsTitle}</Heading>
-      <p className="max-w-[44ch]">{t.colorsText}</p>
-      <div className="grid grid-cols-5 gap-2">
-        {options.map(({ value, color, name }) => (
-          <button key={name} aria-label={name} aria-pressed={settings.accent === value} onClick={() => change({ accent: value })}
-            className="h-16 border-3 border-ink text-sm font-semibold text-night" style={{ background: color }}>
-            {settings.accent === value ? t.inUse : value ? '' : t.cover}
-          </button>
+      <div role="group" aria-label={t.colorFrom} className="flex gap-1.5">
+        {(['cover', 'desktop', 'fixed'] as const).map((key) => (
+          <Choice key={key} on={key === source} onPick={() => key !== source && change({ accent: pick[key] })} className="flex-auto text-center">{t.colorSources[key][0]}</Choice>
         ))}
       </div>
-      <label className="flex items-center justify-between gap-3 font-semibold">
-        {t.ownColor}{own && `, ${t.inUse.toLowerCase()}`}
-        <input type="color" className="swatch h-11 w-24" value={own ?? state.coverAccent} onChange={(event) => change({ accent: event.target.value })} />
-      </label>
+      <Heading>{title}</Heading>
+      <p className="max-w-[44ch]">{text}</p>
+      {source === 'fixed' && (
+        <>
+          <div className="grid grid-cols-4 gap-2">
+            {ACCENTS.map((color, i) => (
+              <button key={color} aria-label={t.accents[i]} aria-pressed={accent === color} onClick={() => change({ accent: color })}
+                className="h-16 border-3 border-ink text-sm font-semibold text-night" style={{ background: color }}>
+                {accent === color && t.inUse}
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center justify-between gap-3 font-semibold">
+            {t.ownColor}
+            <input type="color" className="swatch h-11 w-24" value={accentOf(state)} onChange={(event) => change({ accent: event.target.value })} />
+          </label>
+        </>
+      )}
       <label className="flex items-center justify-between gap-3 font-semibold">
         {t.textColor}
         <input type="color" className="swatch h-11 w-24" value={settings.text} onChange={(event) => change({ text: event.target.value })} />

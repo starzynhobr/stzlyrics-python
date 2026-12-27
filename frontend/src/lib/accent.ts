@@ -61,6 +61,23 @@ export function accentFromPixels(data: Uint8ClampedArray): string | null {
   return '#' + rgb.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')
 }
 
+/** Follows a moving picture without flickering: a new colour has to show up twice in a row. */
+export class SteadyAccent {
+  value: string | null = null
+  private candidate: string | null = null
+
+  update(next: string | null): string | null {
+    const near = (other: string | null) => {
+      if (!next || !other) return next === other
+      const [a, b] = [hexToRgb(next), hexToRgb(other)]
+      return Math.hypot(...a.map((c, i) => c - b[i])) < 0.16
+    }
+    if (this.value === null || (!near(this.value) && near(this.candidate))) this.value = next
+    this.candidate = next
+    return this.value
+  }
+}
+
 export async function accentFromCover(url: string): Promise<string | null> {
   const image = new Image()
   image.src = url

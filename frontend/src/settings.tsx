@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client'
 import { inkOn } from './lib/accent'
 import { strings } from './lib/i18n'
 import { fontsReady } from './lib/measure'
-import { connect, getState, reloadLyrics, updateSettings, useStore } from './lib/store'
+import { accentOf, connect, getState, reloadLyrics, updateSettings, useStore } from './lib/store'
 import type { Settings } from './lib/types'
 import './settings.css'
 import { AppPanel, ColorsPanel, PlacePanel, RhythmPanel, StylePanel } from './settings/panels'
@@ -45,7 +45,7 @@ const Icon = ({ path }: { path: string }) => (
 
 function App() {
   const state = useStore()
-  const { settings, track, cover, coverAccent } = state
+  const { settings, track, cover } = state
   const [tab, setTab] = useState<Tab>((new URLSearchParams(location.search).get('tab') as Tab) ?? 'style')
   const [open, setOpen] = useState(!desktop)
   const { change, undo, canUndo } = useHistory()
@@ -66,7 +66,7 @@ function App() {
 
   if (!settings) return null
   const t = strings(settings.language)
-  const paper = settings.accent ?? coverAccent
+  const paper = accentOf(state)
   const Panel = PANELS[tab]
   return (
     <div style={{ '--paper': paper, '--ink': inkOn(paper) } as CSSProperties} className="flex h-full flex-col bg-paper text-ink transition-colors duration-500">

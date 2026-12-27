@@ -4,6 +4,10 @@
 .scene.paused, .scene.paused * { animation-play-state: paused !important; }
 .scene .shade { text-shadow: 0 0 0.05em rgb(0 0 0 / 0.55), 0 0.03em 0.16em rgb(0 0 0 / 0.6); }
 
+/* A new highlight colour fades in instead of jumping. */
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #fff; }
+.scene { transition: --accent 1.2s; }
+
 /* --- Kinetic --- */
 .k-camera, .k-poster { position: absolute; inset: 0; }
 .k-camera { animation: k-camera linear both; }

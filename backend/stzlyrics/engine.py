@@ -20,11 +20,13 @@ from .lrclib_client import LrclibClient
 from .lyrics_sync import parse_lrc
 from .media_session import MediaSessionService, MediaState
 from .settings import Settings
+from .wallpaper import sample_wallpaper
 
 logger = logging.getLogger("stzlyrics.engine")
 
 TRACK_SETTLE_SECONDS = 0.35  # players flicker through metadata while changing track
 RETRY_SECONDS = 5.0
+WALLPAPER_SECONDS = 4.0  # animated wallpapers change colour slowly
 Send = Callable[[dict[str, Any]], None]
 
 
@@ -66,6 +68,8 @@ class Engine:
         self._track = ""
         self._timer: threading.Timer | None = None
         self._cancel = threading.Event()
+        self._closing = False
+        self._wallpaper_wake = threading.Event()
         self._last: dict[str, dict[str, Any]] = {}  # latest message of each kind, for windows that open later
         self._emit({"type": "track", "track": None})
         self._emit({"type": "cover", "url": None})
@@ -75,8 +79,11 @@ class Engine:
 
     def start(self) -> None:
         self.media.start()
+        threading.Thread(target=self._watch_wallpaper, name="wallpaper", daemon=True).start()
 
     def stop(self) -> None:
+        self._closing = True
+        self._wallpaper_wake.set()
         self._forget_fetch()
         self.media.stop()
         self._pool.shutdown(wait=False, cancel_futures=True)
@@ -93,6 +100,7 @@ class Engine:
                 self._send_cache()
             elif command == "set":
                 self.settings.update(message.get("patch"))
+                self._wallpaper_wake.set()
                 self._send_settings()
             elif command == "reload":
                 if self._track:
@@ -150,6 +158,28 @@ class Engine:
 
     def on_error(self, message: str) -> None:
         logger.warning(message)
+
+    # --- wallpaper --------------------------------------------------------------
+
+    def _watch_wallpaper(self) -> None:
+        """Send the wallpaper's pixels while the accent follows it; otherwise sleep until a setting changes."""
+        shown: bytes | None = None
+        while not self._closing:
+            following = self.settings.values["accent"] == "desktop"
+            self._wallpaper_wake.wait(WALLPAPER_SECONDS if following and shown else None if not following else 0)
+            self._wallpaper_wake.clear()
+            if self._closing or self.settings.values["accent"] != "desktop":
+                shown = None
+                continue
+            try:
+                pixels = sample_wallpaper(self.settings.values["monitor"])
+            except OSError:
+                logger.exception("Could not read the wallpaper")
+                pixels = None
+            if pixels and pixels != shown:
+                with self._lock:
+                    self._emit({"type": "desktop", "pixels": base64.b64encode(pixels).decode()})
+            shown = pixels or shown or b"unreadable"
 
     # --- lyrics ---------------------------------------------------------------
 

@@ -7,6 +7,7 @@ export interface Settings {
   size: number
   stage: boolean
   night: boolean
+  /** null follows the album cover, 'desktop' the wallpaper; anything else is a fixed colour. */
   accent: string | null
   text: string
   shadow: boolean
@@ -42,6 +43,7 @@ export type BackendMessage =
   | { type: 'settings'; settings: Settings }
   | { type: 'track'; track: Track | null }
   | { type: 'cover'; url: string | null }
+  | { type: 'desktop'; pixels: string }
   | { type: 'lyrics'; status: LyricsStatus; lines: Line[] }
   | { type: 'clock'; position: number; duration: number; playing: boolean; at: number }
   | { type: 'cache'; count: number }
