@@ -13,19 +13,39 @@ import { Scene } from './scenes/Scene'
 const SCREEN = { width: 1920, height: 1080 }
 const query = new URLSearchParams(location.search)
 const WALLS = ['sunset', 'aurora', 'neon']
-const VERSES = {
-  pt: ['O sol desce devagar', 'O mar inteiro canta', 'Cada palavra no tempo', 'Muda o céu', 'A cor vem junto', 'Deixa a letra dançar', 'A noite vira neon', 'É a sua música na tela'],
-  en: ['The sun goes down slow', 'The whole sea sings', 'Every word on time', 'Change the sky', 'Color comes along', 'Let the letters dance', 'Night turns to neon', 'Your music on the screen'],
-}[query.get('lang') === 'en' ? 'en' : 'pt']
-/** Line starts of a real song, moved to the start of the loop. */
-const STARTS = [0.6, 1.82, 3.73, 5.54, 7.13, 8.71, 10.8, 12.77]
-const LENGTH = 15
-/** When each wallpaper sweeps in; the last one closes the loop. */
-const CUTS = [[5.2, 1], [8.36, 2], [LENGTH - 0.55, 0]] as const
-const SWEEP = 0.55
+/** The track of scripts/film_music.py: every word, cut and pulse below is counted in its beats. */
+const BEAT = 60 / 96
+const LENGTH = 32 * BEAT
+type Verse = [end: number, words: [beat: number, word: string][]]
+const VERSES: Record<string, Verse[]> = {
+  pt: [
+    [5.75, [[0, 'O'], [0.5, 'sol'], [2, 'desce'], [3, 'devagar']]], [7.6, [[6, 'agora'], [7, 'escuta']]],
+    [11.75, [[8, 'Cada'], [9, 'palavra'], [10, 'no'], [10.5, 'tempo']]], [15.6, [[12, 'cai'], [13, 'na'], [13.5, 'batida']]],
+    [19.75, [[16, 'Muda'], [17, 'a'], [17.5, 'cor']]], [23.75, [[20, 'deixa'], [21.5, 'dançar']]],
+    [27.75, [[24, 'é'], [24.5, 'a'], [25, 'sua'], [26, 'música']]], [31.5, [[28, 'na'], [28.5, 'tela']]],
+  ],
+  en: [
+    [5.75, [[0, 'The'], [0.5, 'sun'], [2, 'goes'], [3, 'slowly']]], [7.6, [[6, 'now'], [7, 'listen']]],
+    [11.75, [[8, 'Every'], [9, 'word'], [10, 'in'], [10.5, 'time']]], [15.6, [[12, 'hits'], [13, 'the'], [13.5, 'beat']]],
+    [19.75, [[16, 'Change'], [17, 'the'], [17.5, 'color']]], [23.75, [[20, 'make'], [21.5, 'it dance']]],
+    [27.75, [[24, 'it'], [24.5, 'is'], [25, 'your'], [26, 'music']]], [31.5, [[28, 'on'], [28.5, 'screen']]],
+  ],
+}
+const CUTS = [[8, 1], [16, 2], [31.4, 0]].map(([beat, wall]) => [beat * BEAT, wall] as const)
+const SWEEP = 0.36
+const KICKS = [0, ...[8, 9, 10, 11, 12, 13, 14, 15], ...[16, 20, 24, 28].flatMap((bar) => [bar, bar + 1.5, bar + 2.5])].map((beat) => beat * BEAT)
+const SNARES = [9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31].map((beat) => beat * BEAT)
+const DROPS = [8, 16].map((beat) => beat * BEAT)
 
-const lines: Line[] = VERSES.map((text, i) => ({ start: STARTS[i], end: i === 7 ? 14.35 : null, text, words: [] }))
-const settings = { mode: 'kinetic', size: 148, stage: false, accent: 'desktop', text: '#ffffff', shadow: true, places: { kinetic: { x: 50, y: 42 } }, wordOffset: 0, phraseOffset: 0, language: 'pt-BR' } as unknown as Settings
+const lines: Line[] = VERSES[query.get('lang') === 'en' ? 'en' : 'pt'].map(([end, words]) => ({
+  start: words[0][0] * BEAT, end: end * BEAT, text: words.map(([, word]) => word).join(' '), words: words.map(([beat, word]) => [beat * BEAT, word]),
+}))
+/** 1 right on the latest of `hits`, fading from there. */
+const pulse = (hits: number[], t: number, speed: number) => {
+  const last = hits.filter((hit) => hit <= t).at(-1)
+  return last === undefined ? 0 : Math.exp((last - t) * speed)
+}
+const settings = { mode: 'kinetic', size: 148, stage: false, accent: 'desktop', text: '#ffffff', shadow: true, places: { kinetic: { x: 50, y: 42 } }, wordOffset: -0.04, phraseOffset: 0, language: 'pt-BR' } as unknown as Settings
 const song = { artist: 'STZ', title: 'D', source: '', lines, message: '' }
 const clock = new Clock()
 
@@ -67,11 +87,15 @@ function weather(g: CanvasRenderingContext2D, wall: number, t: number) {
   }
 }
 
+const shake = (t: number) => Math.sin(t * 71) * pulse(DROPS, t, 6) * 14
+
 function drawWall(g: CanvasRenderingContext2D, wall: number, t: number, since: number) {
-  const zoom = 1.03 + since * 0.0085
+  // The picture breathes with the kick and jumps at the drops.
+  const kick = pulse(KICKS, t, 9) * [0.012, 0.022, 0.034][wall]
+  const zoom = 1.03 + since * 0.006 + kick + pulse(DROPS, t, 3.2) * 0.16
   const width = SCREEN.width * zoom
   const height = SCREEN.height * zoom
-  g.drawImage(images[wall].image, (SCREEN.width - width) / 2, (SCREEN.height - height) * 0.45, width, height)
+  g.drawImage(images[wall].image, (SCREEN.width - width) / 2 + shake(t), (SCREEN.height - height) * 0.45 + shake(t) * 0.6, width, height)
   weather(g, wall, t)
 }
 
@@ -79,23 +103,61 @@ function draw(g: CanvasRenderingContext2D, t: number) {
   const done = CUTS.filter(([at]) => t >= at)
   const [at, wall] = done.at(-1) ?? [0, 0]
   const [oldAt, old] = done.at(-2) ?? [0, 0]
-  const closing = at > 14
+  const closing = at > 19
   // The loop closes on exactly the picture it opens with.
   const time = closing ? t - LENGTH : t
-  const swept = done.length ? ease((t - at) / SWEEP) : 1
+  const swept = closing ? ease((t - at) / SWEEP) : 1
   if (swept < 1) drawWall(g, old, t, t - oldAt)
   g.save()
   const edge = swept * (SCREEN.width + 500)
   if (swept < 1) {
     g.beginPath(); g.moveTo(-10, -10); g.lineTo(edge, -10); g.lineTo(edge - 460, 1090); g.lineTo(-10, 1090); g.clip()
   }
-  drawWall(g, wall, time, closing ? time + 0.55 : wall === 0 ? t + 0.55 : t - at)
+  drawWall(g, wall, time, closing ? time + 0.375 : wall === 0 ? t + 0.375 : t - at)
   g.restore()
+  // Darker while the track holds its breath, a flash when it hits.
+  const hush = Math.max(...DROPS.map((drop) => (t < drop ? Math.max(0, 1 - (drop - t) / (0.9 * BEAT)) : 0)))
+  if (hush) { g.fillStyle = `rgb(0 0 0 / ${hush * 0.5})`; g.fillRect(0, 0, 1920, 1080) }
+  const flash = pulse(DROPS, t, 8) * 0.75 + (wall === 2 ? pulse(SNARES, t, 12) * 0.07 : 0)
+  if (flash > 0.01) { g.fillStyle = `rgb(255 255 255 / ${flash})`; g.fillRect(0, 0, 1920, 1080) }
   if (swept < 1) {
     g.strokeStyle = images[wall].accent
     g.lineWidth = 26 * (1 - swept) + 2
     g.beginPath(); g.moveTo(edge, -10); g.lineTo(edge - 460, 1090); g.stroke()
   }
+}
+
+/** While rendering, `step` owns the time: the clock, the timers and every CSS animation are set by hand for each frame. */
+const stepped = query.has('wait')
+let paint = () => {}
+let now = 0
+let timers: { at: number; id: number; run: () => void }[] = []
+const born = new WeakMap<Animation, number>()
+const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((done) => { const { port1, port2 } = new MessageChannel(); port1.onmessage = done; port2.postMessage(0) }) }
+
+async function step(ms: number) {
+  now = ms
+  const due = timers.filter((timer) => timer.at <= now)
+  timers = timers.filter((timer) => timer.at > now)
+  due.forEach((timer) => timer.run())
+  paint()
+  await settle()
+  for (const animation of document.getAnimations()) {
+    if (!born.has(animation)) { born.set(animation, now); animation.pause() }
+    animation.currentTime = now - born.get(animation)!
+  }
+  await new Promise(requestAnimationFrame)
+}
+
+async function begin() {
+  let id = 0
+  performance.now = () => now
+  Object.assign(window, {
+    setTimeout: (run: () => void, wait = 0) => { timers.push({ at: now + wait, id: ++id, run }); return id },
+    clearTimeout: (gone: number) => { timers = timers.filter((timer) => timer.id !== gone) },
+  })
+  start()
+  await settle()
 }
 
 function Film() {
@@ -106,16 +168,17 @@ function Film() {
     const g = canvas.current!.getContext('2d')!
     g.imageSmoothingQuality = 'high'
     clock.report({ position: Number(query.get('at') ?? 0), duration: LENGTH, playing: true, at: (performance.timeOrigin + performance.now()) / 1000 })
-    let frame: number
+    let frame = 0
     const tick = () => {
       const t = clock.now()
       draw(g, t)
       // The last line leaves with the last sweep, so the loop restarts on an empty sky.
-      const gone = Math.min(1, Math.max(0, (t - LENGTH + 0.55) / 0.22))
-      Object.assign(lyrics.current!.style, { opacity: 1 - gone, scale: 1 + gone * 0.08 })
-      setWall(CUTS.filter(([at]) => t >= at + 0.12).at(-1)?.[1] ?? 0)
-      frame = requestAnimationFrame(tick)
+      const gone = Math.min(1, Math.max(0, (t - LENGTH + 0.6 * BEAT) / 0.2))
+      Object.assign(lyrics.current!.style, { opacity: 1 - gone, scale: 1 + gone * 0.08 + pulse(KICKS, t, 10) * 0.018 + pulse(SNARES, t, 10) * 0.028 })
+      setWall(CUTS.filter(([at]) => t >= at).at(-1)?.[1] ?? 0)
+      if (!stepped) frame = requestAnimationFrame(tick)
     }
+    paint = tick
     tick()
     return () => cancelAnimationFrame(frame)
   }, [])
@@ -131,5 +194,5 @@ function Film() {
 await fontsReady()
 document.title = images.map(({ accent, shade }) => `${accent}/${shade}`).join(' ')
 const start = () => createRoot(document.getElementById('root')!).render(<Film />)
-if (query.has('wait')) Object.assign(window, { start })
+if (stepped) Object.assign(window, { begin, step })
 else start()
