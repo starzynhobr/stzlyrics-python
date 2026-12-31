@@ -40,6 +40,16 @@ const CLOSE_MS = 220
 const FOLD_MS = 260
 const SEND_MS = 30
 
+/** The louder, the more waves. */
+export const Speaker = ({ volume, level, className }: { volume: Volume | null; level: number; className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden className={className}>
+    <path d={SPEAKER} />
+    <g fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
+      {volume?.muted ? <path d="M15 9.5l5 5M20 9.5l-5 5" /> : WAVES.map((path, i) => <path key={i} d={path} opacity={!volume || level > [0, 0.33, 0.66][i] ? 1 : 0.22} />)}
+    </g>
+  </svg>
+)
+
 /** A speaker that raises a tower of bars to drag. */
 function Tower({ volume, labels, actions, down }: { volume: Volume | null; labels: ControlLabels; actions?: ControlActions; down: boolean }) {
   const [open, setOpen] = useState(false)
@@ -100,12 +110,7 @@ function Tower({ volume, labels, actions, down }: { volume: Volume | null; label
   return (
     <div className={`ct-speaker ${open ? 'ct-open' : ''} ${down ? 'ct-down' : ''}`} onPointerEnter={enter} onPointerLeave={leave}>
       <button tabIndex={actions ? 0 : -1} aria-label={labels.mute} aria-pressed={muted} onClick={() => actions?.volume({ mute: true })}>
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-          <path d={SPEAKER} />
-          <g fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round">
-            {muted ? <path d="M15 9.5l5 5M20 9.5l-5 5" /> : WAVES.map((path, i) => <path key={i} d={path} opacity={!volume || level > [0, 0.33, 0.66][i] ? 1 : 0.22} />)}
-          </g>
-        </svg>
+        <Speaker volume={held === null ? volume : { level, muted: false }} level={level} />
       </button>
       {actions && (
         <div

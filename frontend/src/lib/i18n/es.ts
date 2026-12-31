@@ -46,6 +46,13 @@ export const es: typeof pt = {
     place: ['Dónde y cómo.', 'Últimos detalles. Después puedes arrastrarlo todo.'],
     done: ['Todo listo.', 'Pon una canción. La app vive aquí, junto al reloj: haz clic en el icono para volver a los ajustes.'],
   },
+  menu: { lyrics: 'Letra', show: 'Lo que aparece en pantalla', custom: 'Tu aspecto', previous: 'Tema anterior', next: 'Tema siguiente' },
+  labs: {
+    made: (app: string) => `${app} · hecho por StarzynhoBR`, about: 'Herramientas y proyectos independientes. Esta app es uno de ellos.', visit: 'Visitar stzlabs.com', more: 'Más de STZ Labs',
+    tools: {
+      wallpapers: 'Fondos para el PC y el móvil, geniales con la letra encima', suite: 'Multimedia, productividad y automatización en una app, instaladas bajo demanda', downloader: 'Descargas con varias conexiones y extensión para el navegador', pdf: 'Une, convierte y reordena PDF sin salir del PC', translator: 'Traduce XML de juegos con IA y glosario', editor: 'Editor visual de las interfaces de Grand Fantasia',
+    },
+  },
   plugins: {
     names: { visualizer: ['Visualizador', 'El sonido en movimiento'], playing: ['Sonando ahora', 'Portada, título y artista'], controls: ['Controles', 'Atrás, pausa, adelante y volumen'] },
     about: 'Extras para el escritorio, además de la letra. Cada uno se activa y se ajusta por separado.', adjust: 'Ajustar', back: 'Todos los plugins', on: 'Mostrar en pantalla',

@@ -33,6 +33,7 @@ describe.each(LANGUAGES)('%s', (language) => {
     expect(t.update.to('2.1.0')).toContain('2.1.0')
     expect(t.plugins.listening('Speakers', '48 kHz')).toMatch(/Speakers.*48 kHz/)
     expect(t.welcome.step(2, 4)).toMatch(/2.*4/)
+    expect(t.labs.made('App 1.2')).toMatch(/App 1\.2.*StarzynhoBR/)
     expect(t.before).toContain('{n}')
     expect(t.after).toContain('{n}')
   })

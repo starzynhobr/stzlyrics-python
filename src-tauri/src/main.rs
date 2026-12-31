@@ -15,7 +15,7 @@ use std::{
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, RunEvent, State, WindowEvent,
+    AppHandle, Emitter, Manager, PhysicalPosition, RunEvent, State, WindowEvent,
 };
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -251,7 +251,8 @@ fn update_tray(
 
 /// Shows the update entry on top of the tray menu, or takes it away.
 #[tauri::command]
-fn update_notice(items: State<TrayItems>, label: Option<String>) -> tauri::Result<()> {
+fn update_notice(app: AppHandle, items: State<TrayItems>, label: Option<String>) -> tauri::Result<()> {
+    let _ = app.emit_to("menu", "update-label", &label);
     let shown = items.menu.get("update").is_some();
     match label {
         Some(label) => {
@@ -260,6 +261,83 @@ fn update_notice(items: State<TrayItems>, label: Option<String>) -> tauri::Resul
         }
         None if shown => items.menu.remove(&items.update),
         None => Ok(()),
+    }
+}
+
+#[tauri::command]
+fn tray_action(app: AppHandle, id: String) {
+    match id.as_str() {
+        "settings" => open_settings(&app),
+        "quit" => app.exit(0),
+        other => {
+            if other == "update" {
+                open_settings(&app); // shows the progress
+            }
+            let _ = app.emit("tray", other);
+        }
+    }
+}
+
+/// Where the tray icon was clicked, once our menu is drawn and able to open.
+#[derive(Default)]
+struct MenuSpot {
+    ready: AtomicBool,
+    click: Mutex<Option<PhysicalPosition<f64>>>,
+}
+
+/// Our menu, or the plain one of Windows while ours is not there yet.
+fn open_menu(app: &AppHandle, click: PhysicalPosition<f64>) {
+    let spot = app.state::<MenuSpot>();
+    *spot.click.lock().unwrap() = Some(click);
+    match app.get_webview_window("menu") {
+        Some(window) if spot.ready.load(Ordering::Relaxed) => {
+            place_menu(app);
+            let _ = app.emit_to("menu", "menu-open", ());
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+        _ => {
+            if let Some(window) = app.get_webview_window("overlay") {
+                let _ = window.popup_menu(&app.state::<TrayItems>().menu);
+            }
+        }
+    }
+}
+
+/// Beside the click and inside the part of the monitor that the taskbar leaves free.
+fn place_menu(app: &AppHandle) {
+    const GAP: f64 = 8.0;
+    let (Some(click), Some(window)) = (*app.state::<MenuSpot>().click.lock().unwrap(), app.get_webview_window("menu")) else { return };
+    let (Ok(Some(monitor)), Ok(size)) = (app.monitor_from_point(click.x, click.y), window.outer_size()) else { return };
+    let area = monitor.work_area();
+    let (left, top) = (f64::from(area.position.x), f64::from(area.position.y));
+    let (right, bottom) = (left + f64::from(area.size.width), top + f64::from(area.size.height));
+    let (width, height) = (f64::from(size.width), f64::from(size.height));
+    let gap = GAP * monitor.scale_factor();
+    let x = (click.x - width / 2.0).min(right - width - gap).max(left + gap);
+    let y = if click.y > (top + bottom) / 2.0 { click.y.min(bottom) - height - gap } else { click.y.max(top) + gap };
+    let _ = window.set_position(PhysicalPosition::new(x, y.max(top + gap)));
+}
+
+/// The menu has its size: it can open, and stays where it belongs if it is already open.
+#[tauri::command]
+fn menu_ready(app: AppHandle) {
+    app.state::<MenuSpot>().ready.store(true, Ordering::Relaxed);
+    place_menu(&app);
+}
+
+/// Only our own pages: the site, the code and the communities.
+fn is_ours(url: &str) -> bool {
+    ["https://stzlabs.com/", "https://github.com/starzynhobr", "https://discord.com/invite/", "https://www.youtube.com/@STZLabs", "https://www.tiktok.com/@stzlabs"]
+        .iter()
+        .any(|start| url.starts_with(start))
+        && url.chars().all(|c| c.is_ascii_alphanumeric() || "-._~:/?#@=&%".contains(c))
+}
+
+#[tauri::command]
+fn open_link(url: String) {
+    if is_ours(&url) {
+        let _ = Command::new("rundll32.exe").args(["url.dll,FileProtocolHandler", &url]).spawn();
     }
 }
 
@@ -272,24 +350,17 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     let line = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&settings, &toggle, &reload, &line, &quit])?;
     app.manage(TrayItems { menu: menu.clone(), update: item("update")?, settings, toggle, reload, quit });
+    app.on_menu_event(|app, event| tray_action(app.clone(), event.id.0));
     TrayIconBuilder::new()
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("STZLyrics")
-        .menu(&menu)
-        .show_menu_on_left_click(false)
-        .on_menu_event(|app, event| match event.id.as_ref() {
-            "settings" => open_settings(app),
-            "quit" => app.exit(0),
-            other => {
-                if other == "update" {
-                    open_settings(app); // shows the progress
-                }
-                let _ = app.emit("tray", other);
-            }
-        })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
-                open_settings(tray.app_handle());
+            if let TrayIconEvent::Click { button, button_state: MouseButtonState::Up, position, .. } = event {
+                match button {
+                    MouseButton::Left => open_settings(tray.app_handle()),
+                    MouseButton::Right => open_menu(tray.app_handle(), position),
+                    MouseButton::Middle => {}
+                }
             }
         })
         .build(app)?;
@@ -303,13 +374,18 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Backend::default())
         .manage(Found::default())
-        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, is_covered, clip_window, show_settings, update_tray, check_update, install_update, update_notice])
+        .manage(MenuSpot::default())
+        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, is_covered, clip_window, show_settings, tray_action, menu_ready, open_link, update_tray, check_update, install_update, update_notice])
         .setup(|app| {
             build_tray(app.handle())?;
             run_backend(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
+            // A menu goes away as soon as something else is clicked.
+            if matches!(event, WindowEvent::Focused(false)) && window.label() == "menu" {
+                let _ = window.hide();
+            }
             // Closing the settings only hides them; the app lives in the tray.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
@@ -327,4 +403,18 @@ fn main() {
                 app.state::<Backend>().stop();
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_ours;
+
+    #[test]
+    fn opens_only_our_pages() {
+        assert!(is_ours("https://stzlabs.com/pt/projects/stz-suite"));
+        assert!(is_ours("https://discord.com/invite/cTsJhtMzSe"));
+        for url in ["https://stzlabs.com.evil.com/", "http://stzlabs.com/", "file:///c:/x.exe", "https://stzlabs.com/\" & calc", "calc.exe"] {
+            assert!(!is_ours(url), "{url}");
+        }
+    }
 }

@@ -39,6 +39,21 @@
         "center": true,
         "visible": false,
         "decorations": false
+      },
+      {
+        "label": "menu",
+        "title": "STZLyrics",
+        "url": "menu.html",
+        "width": 348,
+        "height": 560,
+        "visible": false,
+        "decorations": false,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "focus": false
       }
     ],
     "security": {

@@ -46,6 +46,13 @@ export const en: typeof pt = {
     place: ['Where and how.', 'Last details. You can drag everything around later.'],
     done: ['All set.', 'Play a song. The app lives here, near the clock: click the icon to get back to the settings.'],
   },
+  menu: { lyrics: 'Lyrics', show: 'What shows on screen', custom: 'Your look', previous: 'Previous theme', next: 'Next theme' },
+  labs: {
+    made: (app: string) => `${app} · made by StarzynhoBR`, about: 'Independent tools and projects. This app is one of them.', visit: 'Visit stzlabs.com', more: 'More from STZ Labs',
+    tools: {
+      wallpapers: 'Backgrounds for PC and phone, great with lyrics on top', suite: 'Media, productivity and automation in one app, installed on demand', downloader: 'Downloads over several connections, with a browser extension', pdf: 'Merge, convert and reorder PDFs without leaving your PC', translator: 'Translate game XML with AI and a glossary', editor: 'Visual editor for Grand Fantasia interfaces',
+    },
+  },
   plugins: {
     names: { visualizer: ['Visualizer', 'Sound in motion'], playing: ['Now playing', 'Cover, title and artist'], controls: ['Controls', 'Back, pause, forward and volume'] },
     about: 'Extras for the desktop, besides the lyrics. Each one turns on and adjusts by itself.', adjust: 'Adjust', back: 'All plugins', on: 'Show on screen',

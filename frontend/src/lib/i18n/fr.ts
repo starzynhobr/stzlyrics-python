@@ -46,6 +46,13 @@ export const fr: typeof pt = {
     place: ['Où et comment.', 'Derniers détails. Tout pourra être déplacé ensuite.'],
     done: ['Tout est prêt.', 'Lancez un morceau. L’appli vit ici, près de l’horloge : cliquez sur l’icône pour revenir aux réglages.'],
   },
+  menu: { lyrics: 'Paroles', show: 'Ce qui s’affiche à l’écran', custom: 'Votre style', previous: 'Thème précédent', next: 'Thème suivant' },
+  labs: {
+    made: (app: string) => `${app} · créé par StarzynhoBR`, about: 'Des outils et projets indépendants. Cette appli en fait partie.', visit: 'Visiter stzlabs.com', more: 'Plus de STZ Labs',
+    tools: {
+      wallpapers: 'Des fonds pour PC et mobile, parfaits avec les paroles par-dessus', suite: 'Média, productivité et automatisation dans une seule appli, installés à la demande', downloader: 'Téléchargements sur plusieurs connexions, avec extension de navigateur', pdf: 'Fusionnez, convertissez et réorganisez vos PDF sans quitter le PC', translator: 'Traduisez les XML de jeux avec l’IA et un glossaire', editor: 'Éditeur visuel des interfaces de Grand Fantasia',
+    },
+  },
   plugins: {
     names: { visualizer: ['Visualiseur', 'Le son en mouvement'], playing: ['En cours de lecture', 'Pochette, titre et artiste'], controls: ['Commandes', 'Retour, pause, avance et volume'] },
     about: 'Des extras pour le bureau, en plus des paroles. Chacun s’active et se règle séparément.', adjust: 'Régler', back: 'Tous les plugins', on: 'Afficher à l’écran',

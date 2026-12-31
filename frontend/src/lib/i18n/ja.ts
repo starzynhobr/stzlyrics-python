@@ -46,6 +46,13 @@ export const ja: typeof pt = {
     place: ['場所と動作。', '最後の仕上げです。あとで自由に動かせます。'],
     done: ['準備完了。', '曲を再生してみましょう。アプリは時計の横にいます。アイコンをクリックすると設定に戻れます。'],
   },
+  menu: { lyrics: '歌詞', show: '画面に表示するもの', custom: '今の見た目', previous: '前のテーマ', next: '次のテーマ' },
+  labs: {
+    made: (app: string) => `${app} · 制作 StarzynhoBR`, about: '独立系のツールとプロジェクト。このアプリもそのひとつです。', visit: 'stzlabs.com を開く', more: 'STZ Labs のその他のツール',
+    tools: {
+      wallpapers: 'PC とスマホの壁紙。歌詞を重ねるのにぴったりです', suite: 'メディア、作業効率、自動化をひとつのアプリに。必要なものだけ追加', downloader: '複数接続でのダウンロードとブラウザー拡張機能', pdf: 'PC の中だけで PDF を結合、変換、並べ替え', translator: 'AI と用語集でゲームの XML を翻訳', editor: 'Grand Fantasia の画面を編集するビジュアルエディター',
+    },
+  },
   plugins: {
     names: { visualizer: ['ビジュアライザー', '音の動きを表示'], playing: ['再生中の曲', 'ジャケット、曲名、アーティスト'], controls: ['コントロール', '戻る、一時停止、進む、音量'] },
     about: '歌詞のほかにデスクトップへ置ける機能です。それぞれ個別にオンにして調整できます。', adjust: '調整', back: 'すべてのプラグイン', on: '画面に表示',

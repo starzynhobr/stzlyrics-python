@@ -11,6 +11,7 @@ import { movedTo } from './lib/plugins'
 import type { PluginName, Settings } from './lib/types'
 import { useUpdates } from './lib/update'
 import './settings.css'
+import { LabsMenu } from './settings/LabsMenu'
 import { PluginsPanel } from './settings/PluginsPanel'
 import { AppPanel, ColorsPanel, PlacePanel, RhythmPanel, StylePanel } from './settings/panels'
 import { Preview } from './settings/Preview'
@@ -87,14 +88,15 @@ function App() {
   }
   return (
     <div style={{ '--paper': paper, '--ink': inkOn(paper) } as CSSProperties} className="flex h-full flex-col bg-paper text-ink transition-colors duration-500">
-      <header data-tauri-drag-region className="flex h-13 flex-none items-center gap-3 pr-2 pl-5">
+      <header data-tauri-drag-region className="relative flex h-13 flex-none items-center gap-3 pr-2 pl-5">
         <svg width="26" height="26" viewBox="0 0 26 26" fill="currentColor" aria-hidden className="pointer-events-none"><path d="M0 3h20v5H0zM6 11h20v5H6zM0 19h14v5H0z" /></svg>
         <h1 className="pointer-events-none font-semibold">{APP_NAME}</h1>
-        <span role="status" className="pointer-events-none ml-auto text-[15px] max-sm:hidden">{welcome ? '' : canUndo ? t.saved : t.live}</span>
+        <LabsMenu language={settings.language} t={t} />
+        <span role="status" className="pointer-events-none ml-auto text-[15px] max-lg:hidden">{welcome ? '' : canUndo ? t.saved : t.live}</span>
         {updates.next && !welcome && (
           <button className="hoverable min-h-9 bg-ink px-3.5 font-semibold text-paper disabled:opacity-60" disabled={updates.status === 'downloading'} onClick={() => { setTab('app'); updates.install() }}>{t.update.to(updates.next)}</button>
         )}
-        {!welcome && <button className="hoverable h-11 px-3.5 font-semibold disabled:opacity-60 max-sm:ml-auto" onClick={undo} disabled={!canUndo}>{t.undo}</button>}
+        {!welcome && <button className="hoverable h-11 px-3.5 font-semibold disabled:opacity-60 max-lg:ml-auto" onClick={undo} disabled={!canUndo}>{t.undo}</button>}
         {desktop && (
           <>
             <button aria-label={t.minimize} className="hoverable grid size-11 place-items-center" onClick={() => getCurrentWindow().minimize()}><Icon path="M1 7h12" /></button>
