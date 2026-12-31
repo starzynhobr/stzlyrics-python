@@ -33,6 +33,7 @@ export const pt = {
     version: 'Versão', to: (version: string) => `Atualizar para ${version}`, check: 'Procurar atualização', latest: 'Você já tem a versão mais recente', checking: 'Procurando',
     downloading: 'Baixando', failed: 'Não deu certo. Tente de novo daqui a pouco', hint: 'O app avisa quando sair uma nova', restarts: 'O app fecha e abre sozinho',
   },
+  pauseTitle: 'Título nas pausas', pauseTitleHint: 'Mostra o nome da música quando a pausa dura pelo menos isso', never: 'Nunca',
   beat: 'Batida', beatHint: 'Quanto a letra pulsa com o som. Em 0%, ela fica parada',
   themes: {
     names: { lyrics: 'Só a letra', neon: 'Neon', turntable: 'Toca-discos', horizon: 'Horizonte', mixtape: 'Mixtape', party: 'Festa', orbit: 'Órbita', minimal: 'Minimalista' },

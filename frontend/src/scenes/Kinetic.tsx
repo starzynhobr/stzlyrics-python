@@ -1,4 +1,4 @@
-import { Fragment, memo, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { Fragment, memo, useId, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { compose, composeTitle, plan, shortTitle, STAGE, voiceFor, type Item, type Poster, type Voice } from '../lib/compose'
 import { baselineOf, family, measureText, measureWord } from '../lib/measure'
 import { splitWords, timedWords, type TimedWord } from '../lib/timing'
@@ -6,7 +6,10 @@ import type { SceneProps } from './Scene'
 import { hasNoLyrics, type Now } from './useLine'
 
 const ENTER = 0.34
-const TITLE_GAP = 3
+/** Before the first line the title always has its moment. */
+const INTRO_GAP = 3
+/** The last line gets to rest before the title comes in. */
+const TITLE_WAIT = 0.8
 /** The song card leaves room for the artist below. */
 const CARD_SCALE = 0.82
 const CARD_LIFT = 44
@@ -22,9 +25,24 @@ function wordStyle(item: Item, voice: Voice): CSSProperties {
 
 const wordClass = (item: Item) => `k-word${item.accent ? ' k-accent' : ''}${item.small ? ' k-small' : ''}${item.chip ? ' k-chip' : ''}`
 
-const Outline = ({ children, color = 'var(--text)' }: { children: string; color?: string }) => (
-  <span className="k-ink" style={{ color: 'transparent', WebkitTextStroke: `2px ${color}` }}>{children}</span>
-)
+/** Only the outer edge: some fonts build letters from overlapping pieces, and a plain stroke would show each of them. */
+function Outline({ item, voice }: { item: Item; voice: Voice }) {
+  const id = useId()
+  const text = { y: `${baselineOf(voice, item.small)}em`, children: item.text }
+  const area = { x: '-1em', y: '-1em', width: item.width + 2 * item.px, height: '4em' }
+  return (
+    <span className="k-ink">
+      <span style={{ color: 'transparent' }}>{item.text}</span>
+      <svg aria-hidden className="k-outline">
+        <mask id={id} maskUnits="userSpaceOnUse" {...area}>
+          <rect {...area} fill="#fff" />
+          <text {...text} fill="#000" />
+        </mask>
+        <text {...text} fill="none" stroke="var(--text)" strokeWidth={3.5} strokeLinejoin="round" mask={`url(#${id})`} />
+      </svg>
+    </span>
+  )
+}
 
 /** Scripts whose letters join or combine must stay whole. */
 const SEPARABLE = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{N}\p{P}]+$/u
@@ -55,7 +73,7 @@ function Word({ item, voice, at, next, shade, leaves }: { item: Item; voice: Voi
       <span className={`k-move k-${move}`}>
         {!item.chip && <span className="k-glow" aria-hidden>{item.text}</span>}
         {move === 'glitch' && ['a', 'b'].map((side) => <span key={side} className={`k-split k-split-${side}`} aria-hidden>{item.text}</span>)}
-        {move === 'letters' ? <Letters text={item.text} voice={voice} small={item.small} enter={enter} shade={shade} /> : item.outline ? <Outline>{item.text}</Outline> : <span className={shade && !item.chip ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
+        {move === 'letters' ? <Letters text={item.text} voice={voice} small={item.small} enter={enter} shade={shade} /> : item.outline ? <Outline item={item} voice={voice} /> : <span className={shade && !item.chip ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
         {item.move === 'block' && <i className="k-bar" />}
       </span>
     </span>
@@ -69,7 +87,7 @@ function Words({ poster, voice, words, now, shade }: { poster: Poster; voice: Vo
       {poster.echo && [-1, 1].map((side) => (
         <div key={side} className="k-echo" style={{ top: side * poster.echo!, animationDelay: `${first - 0.1}s`, '--from': `${-side * poster.echo! * 0.45}px` } as CSSProperties}>
           {poster.items.map((item) => (
-            <span key={item.index} className="k-word" style={wordStyle(item, voice)}><Outline>{item.text}</Outline></span>
+            <span key={item.index} className="k-word" style={wordStyle(item, voice)}><Outline item={item} voice={voice} /></span>
           ))}
         </div>
       ))}
@@ -91,7 +109,7 @@ const Leaving = memo(function Leaving({ poster, voice, shade, index }: { poster:
     <div className={`k-poster k-leave k-leave-${EXITS[index % EXITS.length]}`} style={{ rotate: `${poster.tilt ?? 0}deg` }}>
       {(poster.solo ? poster.items.slice(-1) : poster.items).map((item) => (
         <span key={item.index} className={wordClass(item)} style={wordStyle(item, voice)}>
-          {item.outline ? <Outline>{item.text}</Outline> : <span className={shade && !item.chip ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
+          {item.outline ? <Outline item={item} voice={voice} /> : <span className={shade && !item.chip ? 'k-ink shade' : 'k-ink'}>{item.text}</span>}
         </span>
       ))}
     </div>
@@ -135,15 +153,18 @@ function Backdrop({ title, position, playing, poster, words, now }: { title: str
 }
 
 /** Instrumental passage: the track itself takes the stage and counts down to the next line. */
-function TitleCard({ song, voice, now, shade }: SceneProps & { voice: Voice; now: Now; shade: boolean }) {
+function TitleCard({ song, settings, voice, now, shade }: SceneProps & { voice: Voice; now: Now; shade: boolean }) {
   const length = now.end - now.start
   const items = useMemo(() => composeTitle(shortTitle(song.title), voice, measureWord), [song.title, voice])
-  if (length < TITLE_GAP || !items.length) return null
+  const intro = now.index < 0
+  const least = intro ? INTRO_GAP : settings.pauseTitle || Infinity
+  if (length < least || !items.length) return null
+  const from = now.start + (intro ? 0 : TITLE_WAIT)
   const bottom = Math.max(...items.map((item) => item.baseline))
   return (
-    <div className="k-title" key={now.key} style={{ animationDelay: `${now.until(now.start)}s, ${now.until(now.end - 0.3)}s` }}>
+    <div className="k-title" key={now.key} style={{ animationDelay: `${now.until(from)}s, ${now.until(now.end - 0.3)}s` }}>
       {items.map((item) => (
-        <span key={item.index} className="k-word" style={wordStyle(item, voice)}><Outline>{item.text}</Outline></span>
+        <span key={item.index} className="k-word" style={wordStyle(item, voice)}><Outline item={item} voice={voice} /></span>
       ))}
       <div className={shade ? 'k-artist shade' : 'k-artist'} style={{ top: bottom + 30 }}>{song.artist}</div>
       <div className="k-count" style={{ top: bottom + 84 }}>

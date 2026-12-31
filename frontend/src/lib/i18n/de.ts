@@ -33,6 +33,7 @@ export const de: typeof pt = {
     version: 'Version', to: (version) => `Auf ${version} aktualisieren`, check: 'Nach Updates suchen', latest: 'Du hast schon die neueste Version', checking: 'Suche läuft',
     downloading: 'Wird geladen', failed: 'Das hat nicht geklappt. Versuch es später noch mal', hint: 'Du bekommst Bescheid, wenn es eine neue gibt', restarts: 'Die App schließt und öffnet sich von selbst',
   },
+  pauseTitle: 'Titel in Pausen', pauseTitleHint: 'Zeigt den Songnamen, wenn eine Pause mindestens so lange dauert', never: 'Nie',
   beat: 'Beat', beatHint: 'Wie stark der Songtext mit dem Klang pulsiert. Bei 0 % bleibt er ruhig',
   themes: {
     names: { lyrics: 'Nur der Text', neon: 'Neon', turntable: 'Plattenspieler', horizon: 'Horizont', mixtape: 'Mixtape', party: 'Party', orbit: 'Orbit', minimal: 'Minimal' },

@@ -38,6 +38,7 @@
 .k-word { position: absolute; line-height: 1; white-space: pre; transform-origin: 50% 52%; }
 .k-word > .k-move { display: block; position: relative; transform-origin: 50% 52%; animation-duration: var(--enter); animation-delay: var(--at); animation-fill-mode: both; will-change: transform, opacity; }
 .k-word .k-ink { display: block; position: relative; } /* above the glow */
+.k-outline { position: absolute; top: 0; left: 0; width: 1px; height: 1px; overflow: visible; }
 .k-glow { position: absolute; inset: 0; color: transparent; text-shadow: 0 0 0.09em var(--accent), 0 0 0.26em var(--accent); opacity: 0; will-change: opacity; animation: k-glow-in 0.12s linear var(--at) both, k-glow-out 0.45s linear var(--off) forwards; }
 @keyframes k-glow-in { from { opacity: 0; } to { opacity: 0.85; } }
 @keyframes k-glow-out { from { opacity: 0.85; } to { opacity: 0; } }

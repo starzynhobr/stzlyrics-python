@@ -33,6 +33,7 @@ export const it: typeof pt = {
     version: 'Versione', to: (version) => `Aggiorna alla ${version}`, check: 'Cerca aggiornamenti', latest: 'Hai già l’ultima versione', checking: 'Ricerca in corso',
     downloading: 'Download in corso', failed: 'Non ha funzionato. Riprova tra poco', hint: 'Ti avviseremo quando ne esce una nuova', restarts: 'L’app si chiude e si riapre da sola',
   },
+  pauseTitle: 'Titolo nelle pause', pauseTitleHint: 'Mostra il nome del brano quando la pausa dura almeno così', never: 'Mai',
   beat: 'Battito', beatHint: 'Quanto il testo pulsa con il suono. A 0% resta fermo',
   themes: {
     names: { lyrics: 'Solo il testo', neon: 'Neon', turntable: 'Giradischi', horizon: 'Orizzonte', mixtape: 'Mixtape', party: 'Festa', orbit: 'Orbita', minimal: 'Minimalista' },

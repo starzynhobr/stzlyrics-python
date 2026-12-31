@@ -24,7 +24,7 @@ export const demoLines = (language: Language): Line[] => Array.from({ length: 48
 export const DEMO_SECONDS = 1 + 48 * EVERY
 
 const SETTINGS: Settings = {
-  mode: 'kinetic', size: 100, stage: false, night: false, accent: null, text: '#ffffff', shadow: true, beat: 50, themes: [], places: {}, monitor: null,
+  mode: 'kinetic', size: 100, stage: false, night: false, accent: null, text: '#ffffff', shadow: true, beat: 50, pauseTitle: 8, themes: [], places: {}, monitor: null,
   top: {}, through: true, snap: true, wordOffset: 0, phraseOffset: 0.1, language: 'pt-BR', visible: true, onboarded: false, visualizer: DEFAULT_VISUALIZER, playing: DEFAULT_PLAYING, controls: DEFAULT_CONTROLS,
 }
 

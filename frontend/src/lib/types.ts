@@ -85,6 +85,8 @@ export interface Settings {
   shadow: boolean
   /** How much the lyrics move with the sound, in percent. */
   beat: number
+  /** Seconds a pause must last to show the song's title in it; 0 never shows it. */
+  pauseTitle: number
   places: Partial<Record<Mode, Place>>
   monitor: string | null
   top: Partial<Record<Mode, boolean>>

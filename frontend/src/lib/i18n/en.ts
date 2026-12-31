@@ -33,6 +33,7 @@ export const en: typeof pt = {
     version: 'Version', to: (version) => `Update to ${version}`, check: 'Check for updates', latest: 'You have the latest version', checking: 'Checking',
     downloading: 'Downloading', failed: 'That did not work. Try again in a while', hint: 'You will be told when a new one is out', restarts: 'The app closes and opens by itself',
   },
+  pauseTitle: 'Title in pauses', pauseTitleHint: 'Shows the name of the song when a pause lasts at least this long', never: 'Never',
   beat: 'Beat', beatHint: 'How much the lyrics pulse with the sound. At 0% they stay still',
   themes: {
     names: { lyrics: 'Lyrics only', neon: 'Neon', turntable: 'Turntable', horizon: 'Horizon', mixtape: 'Mixtape', party: 'Party', orbit: 'Orbit', minimal: 'Minimal' },

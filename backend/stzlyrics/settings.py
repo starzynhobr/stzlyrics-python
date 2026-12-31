@@ -145,6 +145,8 @@ SCHEMA: Schema = {
     "shadow": (True, _boolean),
     # How much the lyrics move with the sound, in percent; 0 does not listen.
     "beat": (50, _number(0, 100)),
+    # Seconds a pause must last to show the title of the song; 0 never does.
+    "pauseTitle": (8, _number(0, 60)),
     # Percent of the free space of the monitor, so places survive resolution changes.
     "places": ({}, _by_mode(_place)),
     "monitor": (None, lambda value: value is None or (isinstance(value, str) and len(value) < 200)),

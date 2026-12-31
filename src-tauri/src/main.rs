@@ -125,6 +125,7 @@ fn backend_send(message: serde_json::Value, backend: State<Backend>) {
 extern "system" {
     fn SetWindowPos(window: isize, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
     fn GetForegroundWindow() -> isize;
+    fn GetWindowThreadProcessId(window: isize, process: *mut u32) -> u32;
     fn SetWindowRgn(window: isize, region: isize, redraw: i32) -> i32;
     fn GetWindowRect(window: isize, rect: *mut [i32; 4]) -> i32;
     fn GetClassNameW(window: isize, name: *mut u16, size: i32) -> i32;
@@ -304,6 +305,31 @@ fn open_menu(app: &AppHandle, click: PhysicalPosition<f64>) {
     }
 }
 
+/// The menu lost the focus. Its own switches open and close windows of ours, which can take the focus
+/// for a moment; anything else means that the user went elsewhere.
+fn leave_menu(app: AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        let Some(menu) = app.get_webview_window("menu") else { return };
+        if !menu.is_visible().unwrap_or(false) {
+            return;
+        }
+        let settings = app.get_webview_window("settings").and_then(|window| window.hwnd().ok()).map(|handle| handle.0 as isize);
+        let mut process = 0;
+        // SAFETY: both only read, and `process` outlives the call.
+        let front = unsafe {
+            let front = GetForegroundWindow();
+            GetWindowThreadProcessId(front, &mut process);
+            front
+        };
+        if process == std::process::id() && Some(front) != settings {
+            let _ = menu.set_focus();
+        } else {
+            let _ = menu.hide();
+        }
+    });
+}
+
 /// Beside the click and inside the part of the monitor that the taskbar leaves free.
 fn place_menu(app: &AppHandle) {
     const GAP: f64 = 8.0;
@@ -384,7 +410,7 @@ fn main() {
         .on_window_event(|window, event| {
             // A menu goes away as soon as something else is clicked.
             if matches!(event, WindowEvent::Focused(false)) && window.label() == "menu" {
-                let _ = window.hide();
+                leave_menu(window.app_handle().clone());
             }
             // Closing the settings only hides them; the app lives in the tray.
             if let WindowEvent::CloseRequested { api, .. } = event {

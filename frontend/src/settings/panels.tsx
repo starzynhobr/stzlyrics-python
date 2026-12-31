@@ -35,6 +35,21 @@ export function StylePanel({ settings, t, change }: PanelProps) {
       </div>
       <Slider label={t.size} value={settings.size} min={40} max={250} step={5} text={(settings.size / 100).toLocaleString(settings.language, { style: 'percent' })} onChange={(size) => change({ size })} />
       {mode !== 'terminal' && <Slider label={t.beat} hint={t.beatHint} value={settings.beat} min={0} max={100} step={5} text={(settings.beat / 100).toLocaleString(settings.language, { style: 'percent' })} onChange={(beat) => change({ beat })} />}
+      {mode === 'kinetic' && (
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold">{t.pauseTitle}</span>
+            <span className="flex gap-1.5">
+              {[0, 5, 8, 15].map((seconds) => (
+                <Choice key={seconds} on={settings.pauseTitle === seconds} onPick={() => change({ pauseTitle: seconds })}>
+                  {seconds ? seconds.toLocaleString(settings.language, { style: 'unit', unit: 'second', unitDisplay: 'short' }) : t.never}
+                </Choice>
+              ))}
+            </span>
+          </div>
+          <span className="block text-sm">{t.pauseTitleHint}</span>
+        </div>
+      )}
       {(mode === 'kinetic' || mode === 'terminal') && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold">{mode === 'kinetic' ? t.background : t.theme}</span>

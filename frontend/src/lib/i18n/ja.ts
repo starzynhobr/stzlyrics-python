@@ -33,6 +33,7 @@ export const ja: typeof pt = {
     version: 'バージョン', to: (version) => `${version} に更新`, check: '更新を確認', latest: '最新バージョンです', checking: '確認しています',
     downloading: 'ダウンロード中', failed: '更新できませんでした。しばらくしてからもう一度お試しください', hint: '新しいバージョンが出るとお知らせします', restarts: 'アプリは自動的に閉じて、開き直します',
   },
+  pauseTitle: '間奏中の曲名', pauseTitleHint: '間奏がこの長さ以上のときに曲名を表示します', never: '表示しない',
   beat: 'ビート', beatHint: '音に合わせて歌詞が脈打つ強さ。0%では動きません',
   themes: {
     names: { lyrics: '歌詞だけ', neon: 'ネオン', turntable: 'ターンテーブル', horizon: '地平線', mixtape: 'ミックステープ', party: 'パーティー', orbit: 'オービット', minimal: 'ミニマル' },
