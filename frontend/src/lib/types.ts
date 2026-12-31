@@ -6,8 +6,53 @@ export const LANGUAGES = [
 export type Language = typeof LANGUAGES[number][0]
 export type Place = { x: number; y: number }
 
-export interface VisualizerSettings {
+export type VisualizerStyle = 'bars' | 'blocks' | 'mirror' | 'wave' | 'silk' | 'ridges' | 'sparks' | 'city' | 'orbit'
+export type PlayingStyle = 'frame' | 'poster' | 'vinyl' | 'ticket' | 'cassette' | 'strip'
+export type ControlsStyle = 'plain' | 'pill' | 'tiles'
+export type PluginName = 'visualizer' | 'playing' | 'controls'
+
+/** Where a plugin lives: anywhere on a monitor, or inside its taskbar. */
+export interface Spot {
   on: boolean
+  taskbar: boolean
+  /** Width in the taskbar, and how far along it, in percent of the free space. */
+  barWidth: number
+  barX: number
+  top: boolean
+  monitor: string | null
+  place: Place
+}
+
+export interface PlayingSettings extends Spot {
+  style: PlayingStyle
+  size: number
+  cover: boolean
+  title: boolean
+  artist: boolean
+  progress: boolean
+}
+
+export interface ControlsSettings extends Spot {
+  style: ControlsStyle
+  size: number
+  seek: boolean
+  volume: boolean
+}
+
+export interface VisualizerSettings extends Spot {
+  style: VisualizerStyle
+  contrast: number
+  smooth: number
+  speed: number
+  paint: 'accent' | 'gradient' | 'text' | 'custom'
+  color: string
+  opacity: number
+  round: boolean
+  outline: boolean
+  /** The album in the middle of the ring. */
+  cover: boolean
+  /** True levels instead of the movement that follows the volume. The settings from `curve` to `readout`, except the shared ones, are only for it. */
+  technical: boolean
   lines: number
   detail: 'fast' | 'balanced' | 'precise'
   /** CSS pixels. */
@@ -25,9 +70,6 @@ export interface VisualizerSettings {
   hold: boolean
   scale: boolean
   readout: boolean
-  top: boolean
-  monitor: string | null
-  place: Place
 }
 
 export interface Settings {
@@ -50,6 +92,8 @@ export interface Settings {
   visible: boolean
   onboarded: boolean
   visualizer: VisualizerSettings
+  playing: PlayingSettings
+  controls: ControlsSettings
 }
 
 export interface Track {
@@ -77,5 +121,6 @@ export type BackendMessage =
   | { type: 'clock'; position: number; duration: number; playing: boolean; at: number }
   | { type: 'bands'; levels: number[]; peak: [number, number] | null }
   | { type: 'audio'; device: string | null; rate: number }
+  | { type: 'volume'; level: number; muted: boolean }
   | { type: 'cache'; count: number }
   | { type: 'fatal'; message: string }

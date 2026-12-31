@@ -7,7 +7,8 @@ import { inkOn } from './lib/accent'
 import { APP_NAME, strings } from './lib/i18n'
 import { fontsReady } from './lib/measure'
 import { accentOf, connect, getState, reloadLyrics, shadeOf, updateSettings, useStore } from './lib/store'
-import type { Settings } from './lib/types'
+import { movedTo } from './lib/plugins'
+import type { PluginName, Settings } from './lib/types'
 import { useUpdates } from './lib/update'
 import './settings.css'
 import { PluginsPanel } from './settings/PluginsPanel'
@@ -15,7 +16,7 @@ import { AppPanel, ColorsPanel, PlacePanel, RhythmPanel, StylePanel } from './se
 import { Preview } from './settings/Preview'
 
 const desktop = isTauri()
-const PANELS = { style: StylePanel, colors: ColorsPanel, place: PlacePanel, rhythm: RhythmPanel, plugins: PluginsPanel, app: AppPanel }
+const PANELS = { style: StylePanel, colors: ColorsPanel, place: PlacePanel, rhythm: RhythmPanel, plugins: null, app: AppPanel }
 type Tab = keyof typeof PANELS
 
 /** Applies changes at once and remembers how to take them back; a dragged slider counts as one change. */
@@ -49,6 +50,7 @@ function App() {
   const state = useStore()
   const { settings, track, cover } = state
   const [tab, setTab] = useState<Tab>((new URLSearchParams(location.search).get('tab') as Tab) ?? 'style')
+  const [plugin, setPlugin] = useState<PluginName | null>(new URLSearchParams(location.search).get('plugin') as PluginName | null)
   const [open, setOpen] = useState(!desktop)
   const { change, undo, canUndo } = useHistory()
   const ready = Boolean(settings)
@@ -71,6 +73,7 @@ function App() {
   const t = strings(settings.language)
   const paper = accentOf(state)
   const Panel = PANELS[tab]
+  const shared = { state, settings, t, updates, change }
   return (
     <div style={{ '--paper': paper, '--ink': inkOn(paper) } as CSSProperties} className="flex h-full flex-col bg-paper text-ink transition-colors duration-500">
       <header data-tauri-drag-region className="flex h-13 flex-none items-center gap-3 pr-2 pl-5">
@@ -91,7 +94,7 @@ function App() {
 
       <main className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
         <section aria-label={t.preview} className="flex min-w-0 flex-1 flex-col bg-night text-bone max-lg:flex-none">
-          {open && <Preview state={state} settings={settings} accent={paper} shade={shadeOf(state)} marked={tab === 'place'} plugin={tab === 'plugins'} label={t.preview} onPlace={(place) => change({ places: { ...settings.places, [settings.mode]: place } })} onPlaceVisualizer={(place) => change({ visualizer: { ...settings.visualizer, place } })} />}
+          {open && <Preview state={state} settings={settings} accent={paper} shade={shadeOf(state)} marked={tab === 'place'} focus={tab !== 'plugins' ? 'lyrics' : plugin && settings[plugin].on ? plugin : null} label={t.preview} onPlace={(place) => change({ places: { ...settings.places, [settings.mode]: place } })} onPlacePlugin={(name, place) => change({ [name]: { ...settings[name], ...movedTo(settings[name], place) } })} />}
           <div className="flex flex-1 items-end gap-5 p-6">
             {cover && <img src={cover} alt="" className="size-40 flex-none object-cover max-lg:size-20" />}
             <div className="min-w-0 flex-1">
@@ -107,10 +110,10 @@ function App() {
         <section aria-label={t.adjust} className="scroll flex w-[440px] flex-none flex-col gap-5 overflow-y-auto px-6 pt-2 pb-7 max-lg:w-full max-lg:overflow-visible">
           <nav aria-label={t.sections} className="-ml-3 flex flex-wrap gap-1">
             {(Object.keys(PANELS) as Tab[]).map((key) => (
-              <button key={key} aria-current={tab === key} onClick={() => setTab(key)} className={`hoverable min-h-11 px-2 text-[17px] font-semibold ${tab === key ? 'bg-ink text-paper' : ''}`}>{t.tabs[key]}</button>
+              <button key={key} aria-current={tab === key} onClick={() => { setTab(key); setPlugin(null) }} className={`hoverable min-h-11 px-2 text-[17px] font-semibold ${tab === key ? 'bg-ink text-paper' : ''}`}>{t.tabs[key]}</button>
             ))}
           </nav>
-          <Panel state={state} settings={settings} t={t} updates={updates} change={change} />
+          {Panel ? <Panel {...shared} /> : open && <PluginsPanel {...shared} plugin={plugin} onPlugin={setPlugin} />}
         </section>
       </main>
     </div>

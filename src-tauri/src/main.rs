@@ -120,6 +120,33 @@ fn backend_send(message: serde_json::Value, backend: State<Backend>) {
 #[link(name = "user32")]
 extern "system" {
     fn SetWindowPos(window: isize, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+    fn GetForegroundWindow() -> isize;
+    fn GetWindowRect(window: isize, rect: *mut [i32; 4]) -> i32;
+    fn GetClassNameW(window: isize, name: *mut u16, size: i32) -> i32;
+}
+
+/// Whether a game or a video fills the monitor this window is on, which hides the taskbar too.
+#[tauri::command]
+fn is_covered(window: tauri::WebviewWindow) -> bool {
+    let Ok(Some(monitor)) = window.current_monitor() else { return false };
+    let mut rect = [0i32; 4];
+    let mut name = [0u16; 64];
+    // SAFETY: both buffers outlive the calls and their sizes are the real ones.
+    let length = unsafe {
+        let front = GetForegroundWindow();
+        if front == 0 || GetWindowRect(front, &mut rect) == 0 {
+            return false;
+        }
+        GetClassNameW(front, name.as_mut_ptr(), name.len() as i32)
+    };
+    // The desktop, the task view and the start menu are as large, but the taskbar stays.
+    let class = String::from_utf16_lossy(&name[..length.max(0) as usize]);
+    if ["Progman", "WorkerW", "XamlExplorerHostIslandWindow", "Windows.UI.Core.CoreWindow"].contains(&class.as_str()) {
+        return false;
+    }
+    let (at, size) = (monitor.position(), monitor.size());
+    // Maximized windows end where the taskbar starts.
+    rect[0] <= at.x && rect[1] <= at.y && rect[2] >= at.x + size.width as i32 && rect[3] >= at.y + size.height as i32
 }
 
 /// Puts the overlay back above the taskbar, which is topmost as well.
@@ -247,7 +274,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Backend::default())
         .manage(Found::default())
-        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, update_tray, check_update, install_update, update_notice])
+        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, is_covered, update_tray, check_update, install_update, update_notice])
         .setup(|app| {
             build_tray(app.handle())?;
             run_backend(app.handle().clone());

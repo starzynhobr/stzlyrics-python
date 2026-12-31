@@ -21,6 +21,7 @@ from .lyrics_sync import parse_lrc
 from .media_session import MediaSessionService, MediaState
 from .settings import Settings
 from .visualizer import Visualizer
+from .volume import change_volume
 from .wallpaper import sample_wallpaper
 
 logger = logging.getLogger("stzlyrics.engine")
@@ -97,6 +98,17 @@ class Engine:
 
     def handle(self, message: dict[str, Any]) -> None:
         command = message.get("cmd")
+        if command == "media":
+            self.media.control(str(message.get("action")), float(message.get("seconds") or 0.0))
+            return
+        if command == "volume":
+            try:
+                level, muted = change_volume(float(message.get("change") or 0.0))
+            except OSError as error:
+                logger.info("Could not change the volume: %s", error)
+                return
+            self._send({"type": "volume", "level": level, "muted": muted})
+            return
         with self._lock:
             if command == "hello":
                 self._send_settings()

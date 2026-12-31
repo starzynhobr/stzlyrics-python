@@ -3,13 +3,14 @@ import { listen } from '@tauri-apps/api/event'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { useSyncExternalStore } from 'react'
 import { accentFromCover, accentFromPixels, SteadyAccent } from './accent'
-import { lightBehind, readableAccent, shadeOver, type Screen } from './backdrop'
+import { lightBehind, readableAccent, shadeOver } from './backdrop'
 import { Clock } from './clock'
 import { startDemo } from './demo'
 import { screenOf } from './desktop'
 import { APP_NAME } from './i18n'
+import { PLUGINS, SOME_SCREEN, type PluginScreen } from './plugins'
 import { Spectrum } from './spectrum'
-import type { BackendMessage, Line, LyricsStatus, Settings, Track } from './types'
+import type { BackendMessage, Line, LyricsStatus, PluginName, Settings, Track } from './types'
 
 export const BRAND = '#e79bf5'
 /** For wallpapers without a colour of their own. */
@@ -26,9 +27,11 @@ export interface State {
   desktopShade: number
   /** Small square RGBA picture of the wallpaper, while the highlight follows it. */
   wallpaper: Uint8ClampedArray | null
-  screen: Screen
-  /** The monitor the visualizer is on. */
-  visualizerScreen: Screen
+  /** The monitor the lyrics are on, and those of the plugins. */
+  screen: PluginScreen
+  pluginScreens: Record<PluginName, PluginScreen>
+  /** Of the output, once one of our buttons changed it. */
+  volume: { level: number; muted: boolean } | null
   /** The output the visualizer listens to; null while it cannot. */
   audio: { device: string; rate: number } | null
   status: LyricsStatus
@@ -42,7 +45,7 @@ export const spectrum = new Spectrum()
 
 let state: State = {
   settings: null, track: null, cover: null, coverAccent: BRAND, desktopAccent: NEUTRAL, desktopShade: 1, wallpaper: null,
-  screen: { width: 1920, height: 1080 }, visualizerScreen: { width: 1920, height: 1080 }, audio: null, status: 'idle', lines: [], cacheCount: 0, fatal: null,
+  screen: SOME_SCREEN, pluginScreens: { visualizer: SOME_SCREEN, playing: SOME_SCREEN, controls: SOME_SCREEN }, volume: null, audio: null, status: 'idle', lines: [], cacheCount: 0, fatal: null,
 }
 const listeners = new Set<() => void>()
 let unconfirmed = 0
@@ -53,7 +56,7 @@ function patch(change: Partial<State>) {
   const { settings } = state
   state = { ...state, ...change }
   if (change.settings && change.settings.monitor !== settings?.monitor) void findScreen(change.settings)
-  if (change.settings && (!settings || change.settings.visualizer.monitor !== settings.visualizer.monitor)) void findVisualizerScreen(change.settings)
+  for (const name of PLUGINS) if (change.settings && (!settings || change.settings[name].monitor !== settings[name].monitor)) void findPluginScreen(name, change.settings)
   if (change.wallpaper || change.settings || change.screen) state = { ...state, ...matchWallpaper(!change.wallpaper) }
   listeners.forEach((listener) => listener())
 }
@@ -63,9 +66,9 @@ async function findScreen(settings: Settings) {
   if (screen) patch({ screen })
 }
 
-async function findVisualizerScreen({ visualizer }: Settings) {
-  const visualizerScreen = isTauri() ? await screenOf(visualizer.monitor) : null
-  if (visualizerScreen) patch({ visualizerScreen })
+async function findPluginScreen(name: PluginName, settings: Settings) {
+  const screen = isTauri() ? await screenOf(settings[name].monitor) : null
+  if (screen) patch({ pluginScreens: { ...state.pluginScreens, [name]: screen } })
 }
 
 /** Highlight and shadow for the wallpaper behind the lyrics. Changes by the user apply at once, moving wallpapers steadily. */
@@ -113,6 +116,9 @@ function receive(message: BackendMessage) {
       if (message.device === null) spectrum.silence()
       patch({ audio: message.device === null ? null : { device: message.device, rate: message.rate } })
       break
+    case 'volume':
+      patch({ volume: { level: message.level, muted: message.muted } })
+      break
     case 'cache':
       patch({ cacheCount: message.count })
       break
@@ -139,6 +145,8 @@ export function updateSettings(change: Partial<Settings>) {
   send({ cmd: 'set', patch: change })
 }
 
+export const mediaControl = (action: string, seconds = 0) => send({ cmd: 'media', action, seconds })
+export const changeVolume = (change: number) => send({ cmd: 'volume', change })
 export const reloadLyrics = () => send({ cmd: 'reload' })
 export const clearCache = () => send({ cmd: 'clear_cache' })
 /** The highlight colour in use, whatever it follows. */

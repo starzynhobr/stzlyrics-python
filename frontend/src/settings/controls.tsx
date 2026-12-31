@@ -22,11 +22,11 @@ export function Slider({ label, hint, value, min, max, step, text, onChange }: {
   )
 }
 
-export function Toggle({ label, hint, on, disabled, onChange }: { label: string; hint: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
+export function Toggle({ label, hint, on, disabled, onChange }: { label: string; hint?: string; on: boolean; disabled?: boolean; onChange: (on: boolean) => void }) {
   return (
     <button role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)}
       className="flex min-h-16 w-full items-center justify-between gap-4 border-t-2 border-ink py-2 text-left disabled:opacity-60">
-      <span><span className="block font-semibold">{label}</span><span className="block text-sm">{hint}</span></span>
+      <span><span className="block font-semibold">{label}</span>{hint && <span className="block text-sm">{hint}</span>}</span>
       <span aria-hidden className={`flex h-8 w-15 flex-none border-3 border-ink p-[3px] ${on ? 'justify-end bg-ink' : ''}`}>
         <i className={`size-5 ${on ? 'bg-paper' : 'bg-ink'}`} />
       </span>

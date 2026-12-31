@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Clock } from '../lib/clock'
 import { DEMO_SECONDS, DEMO_TRACK, demoLines } from '../lib/demo'
-import { fitVisualizer } from '../lib/desktop'
 import { MODES, placeOf, sceneScale } from '../lib/modes'
+import { boxOf, PLUGINS } from '../lib/plugins'
 import { useSong } from '../lib/song'
-import { clock, spectrum, type State } from '../lib/store'
+import { clock, type State } from '../lib/store'
 import { clamp } from '../lib/timing'
-import type { Place, Settings } from '../lib/types'
-import { Bars } from '../scenes/Bars'
+import type { Place, PluginName, Settings } from '../lib/types'
+import { Plugin } from '../scenes/Plugin'
 import { Scene } from '../scenes/Scene'
+import { useSound } from './PluginsPanel'
 
 const SNAPS = [0, 50, 100]
 
@@ -71,16 +72,16 @@ function Movable({ box, frame, place, snap, marked, active, onPlace, children }:
   )
 }
 
-/** The user's screen in miniature, with the real scene and the visualizer in their real proportion and place. */
-export function Preview({ state, settings, accent, shade, marked, plugin, label, onPlace, onPlaceVisualizer }: {
+/** The user's screen in miniature, with the real scene and the plugins in their real proportion and place. */
+export function Preview({ state, settings, accent, shade, marked, focus, label, onPlace, onPlacePlugin }: {
   state: State; settings: Settings; accent: string; shade: number; marked: boolean
-  /** The visualizer is being adjusted, not the lyrics. */
-  plugin: boolean
-  label: string; onPlace: (place: Place) => void; onPlaceVisualizer: (place: Place) => void
+  /** What can be moved: the lyrics, one plugin, or all of them. */
+  focus: 'lyrics' | PluginName | null
+  label: string; onPlace: (place: Place) => void; onPlacePlugin: (name: PluginName, place: Place) => void
 }) {
-  const own = plugin && settings.visualizer.on
-  const screen = own ? state.visualizerScreen : state.screen
-  const together = settings.monitor === settings.visualizer.monitor
+  const main = focus ?? PLUGINS.find((name) => settings[name].on) ?? 'lyrics'
+  const screen = main === 'lyrics' ? state.screen : state.pluginScreens[main]
+  const sound = useSound(settings.visualizer.lines)
   const [width, setWidth] = useState(0)
   const frame = useRef<HTMLDivElement>(null)
   const real = useSong(state)
@@ -99,21 +100,23 @@ export function Preview({ state, settings, accent, shade, marked, plugin, label,
   const mode = MODES[settings.mode]
   const scale = sceneScale(settings, screen.width, screen.height) * zoom
   const area = { width, height: screen.height * zoom }
-  const viz = useMemo(() => fitVisualizer(settings.visualizer, screen), [settings.visualizer, screen])
   const shared = { frame: area, snap: settings.snap }
 
-  const lyrics = (together || !own) && (
-    <Movable key="lyrics" {...shared} box={{ width: mode.width * scale, height: mode.height * scale }} place={placeOf(settings)} marked={marked} active={!own} onPlace={onPlace}>
+  const lyrics = state.screen.name === screen.name && (
+    <Movable key="lyrics" {...shared} box={{ width: mode.width * scale, height: mode.height * scale }} place={placeOf(settings)} marked={marked} active={focus === 'lyrics'} onPlace={onPlace}>
       <div className="origin-top-left" style={{ transform: `scale(${scale})`, width: mode.width }}>
         <Scene song={song} settings={settings} accent={accent} shade={shade} clock={idle ? demoClock : clock} />
       </div>
     </Movable>
   )
-  const visualizer = settings.visualizer.on && (together || own) && (
-    <Movable key="visualizer" {...shared} box={{ width: viz.width * zoom, height: viz.height * zoom }} place={viz.place} marked={own} active={own} onPlace={onPlaceVisualizer}>
-      <Bars viz={viz} spectrum={spectrum} accent={accent} text={settings.text} language={settings.language} zoom={zoom} />
-    </Movable>
-  )
+  const plugins = PLUGINS.filter((name) => settings[name].on && state.pluginScreens[name].name === screen.name).sort((a, b) => +(a === focus) - +(b === focus)).map((name) => {
+    const box = boxOf(name, settings, screen)
+    return (
+      <Movable key={name} {...shared} box={{ width: box.width * zoom, height: box.height * zoom }} place={box.place} marked={focus === name} active={focus === name || focus === null} onPlace={(place) => onPlacePlugin(name, place)}>
+        <div inert className="pointer-events-none"><Plugin name={name} state={state} settings={settings} screen={screen} clock={state.track ? clock : demoClock} zoom={zoom} sample={DEMO_TRACK} sound={sound} /></div>
+      </Movable>
+    )
+  })
 
   return (
     <div ref={frame} aria-label={label} role="img" className="relative w-full overflow-hidden bg-[#17131f]" style={{ aspectRatio: `${screen.width} / ${screen.height}` }}>
@@ -126,10 +129,10 @@ export function Preview({ state, settings, accent, shade, marked, plugin, label,
         <path d="M0 412C180 366 330 420 500 390S720 380 800 398V450H0Z" fill="#15111c" />
       </svg>
       {settings.accent === 'desktop' && state.wallpaper && <Wallpaper pixels={state.wallpaper} />}
-      <div aria-hidden className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-[1%] bg-night" style={{ height: 48 * zoom }}>
+      <div aria-hidden className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-[1%] bg-night" style={{ height: screen.taskbar * zoom }}>
         {['#f6f3ee', '#857e90', accent, '#857e90'].map((color, i) => <i key={i} style={{ width: 24 * zoom, height: 24 * zoom, background: color }} />)}
       </div>
-      {width > 0 && (own ? [lyrics, visualizer] : [visualizer, lyrics])}
+      {width > 0 && (focus === 'lyrics' ? [...plugins, lyrics] : [lyrics, ...plugins])}
     </div>
   )
 }

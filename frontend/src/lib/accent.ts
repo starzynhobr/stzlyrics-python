@@ -31,6 +31,12 @@ export const inkOn = (hex: string) => (luminance(hexToRgb(hex)) > 0.2 ? '#0c0b0e
 
 export const toHex = (rgb: number[]) => '#' + rgb.map((c) => Math.round(c * 255).toString(16).padStart(2, '0')).join('')
 
+/** The same colour further round the wheel; `turn` is a share of it. Greys stay grey. */
+export function shiftHue(hex: string, turn: number): string {
+  const [hue, saturation, value] = toHsv(...(hexToRgb(hex).map((c) => c * 255) as [number, number, number]))
+  return hue < 0 ? hex : toHex(toRgb([(hue + turn + 1) % 1, saturation, value]))
+}
+
 /** Hues that cover enough of the image, strongest first. */
 function strongest(pixels: Hsv[], minSaturation: number, minValue: number, minShare: number): Hue[] {
   const bins = Array.from({ length: HUE_BINS }, () => ({ weight: 0, hue: 0, saturation: 0 }))

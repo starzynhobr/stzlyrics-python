@@ -3,17 +3,25 @@ import { availableMonitors, getCurrentWindow, primaryMonitor, type Monitor } fro
 import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi'
 import { isOnTop, MODES, placeOf, sceneScale } from './modes'
 import { clamp } from './timing'
-import type { Place, Settings, VisualizerSettings } from './types'
+import { boxOf, type PluginScreen } from './plugins'
+import type { Place, PluginName, Settings } from './types'
 
 export async function monitorOf(name: string | null): Promise<Monitor | null> {
   const all = await availableMonitors()
   return all.find((monitor) => monitor.name === name) ?? (await primaryMonitor()) ?? all[0] ?? null
 }
 
-/** Size of the monitor the lyrics are on, in CSS pixels. */
-export async function screenOf(name: string | null): Promise<{ width: number; height: number } | null> {
+const USUAL_TASKBAR = 48
+
+function toScreen({ name, size, position, scaleFactor, workArea }: Monitor): PluginScreen {
+  const taskbar = position.y + size.height - workArea.position.y - workArea.size.height
+  // One that hides itself takes no room, but is there.
+  return { name, width: size.width / scaleFactor, height: size.height / scaleFactor, taskbar: taskbar > 0 ? taskbar / scaleFactor : USUAL_TASKBAR }
+}
+
+export async function screenOf(name: string | null): Promise<PluginScreen | null> {
   const monitor = await monitorOf(name)
-  return monitor && { width: monitor.size.width / monitor.scaleFactor, height: monitor.size.height / monitor.scaleFactor }
+  return monitor && toScreen(monitor)
 }
 
 let applied = ''
@@ -34,16 +42,12 @@ async function arrange({ position, size }: Monitor, width: number, height: numbe
   await window.setAlwaysOnTop(top)
 }
 
-/** The visualizer never outgrows its monitor. */
-export const fitVisualizer = (viz: VisualizerSettings, screen: { width: number; height: number }): VisualizerSettings =>
-  viz.width <= screen.width && viz.height <= screen.height ? viz : { ...viz, width: Math.min(viz.width, screen.width), height: Math.min(viz.height, screen.height) }
-
-export async function layoutVisualizer({ visualizer, through }: Settings) {
-  const monitor = await monitorOf(visualizer.monitor)
+export async function layoutPlugin(name: PluginName, settings: Settings, through: boolean) {
+  const monitor = await monitorOf(settings[name].monitor)
   if (!monitor) return
-  const { size, scaleFactor } = monitor
-  const { width, height } = fitVisualizer(visualizer, { width: size.width / scaleFactor, height: size.height / scaleFactor })
-  await arrange(monitor, Math.ceil(width * scaleFactor), Math.ceil(height * scaleFactor), visualizer.place, visualizer.top, through)
+  const { width, height, place, top } = boxOf(name, settings, toScreen(monitor))
+  const { scaleFactor } = monitor
+  await arrange(monitor, Math.ceil(width * scaleFactor), Math.ceil(height * scaleFactor), place, top, through)
 }
 
 /** Size, place and stacking of the overlay window. Returns the scene scale in CSS pixels. */

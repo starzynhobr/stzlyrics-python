@@ -60,33 +60,80 @@ def _by_mode(check: Callable[[Any], bool]) -> Callable[[Any], bool]:
     return lambda value: isinstance(value, dict) and all(key in MODES and check(item) for key, item in value.items())
 
 
-# The frequency visualizer. Sizes are CSS pixels, levels dBFS, places percent of the free space.
-VISUALIZER: dict[str, tuple[Any, Callable[[Any], bool]]] = {
-    "on": (False, _boolean),
-    "lines": (61, _one_of(11, 31, 61, 121, 241)),
-    "detail": ("balanced", _one_of("fast", "balanced", "precise")),
-    "width": (900, _number(240, 3840)),
-    "height": (260, _number(60, 1200)),
-    "curve": ("linear", _one_of("linear", "decibel")),
-    "floor": (-72, _number(-120, -24)),
-    "ceiling": (-18, _number(-60, 0)),
-    "fall": (60, _number(6, 120)),  # dB per second
-    "gap": (30, _number(0, 80)),  # percent of each line's space
-    "hold": (True, _boolean),
-    "scale": (True, _boolean),
-    "readout": (True, _boolean),
-    "top": (False, _boolean),
-    "monitor": (None, lambda value: value is None or (isinstance(value, str) and len(value) < 200)),
-    "place": ({"x": 50, "y": 88}, _place),
+def _name(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and len(value) < 200)
+
+
+Schema = dict[str, tuple[Any, Callable[[Any], bool]]]
+
+
+def _spot(width: int, along: int, place: dict[str, int]) -> Schema:
+    """Where a plugin lives: anywhere on a monitor, or inside its taskbar. Sizes are CSS pixels, places percent of the free space."""
+    return {
+        "on": (False, _boolean),
+        "taskbar": (False, _boolean),
+        "barWidth": (width, _number(80, 1600)),
+        "barX": (along, _number(0, 100)),
+        "top": (False, _boolean),
+        "monitor": (None, _name),
+        "place": (place, _place),
+    }
+
+
+# Each plugin is a dictionary of its own inside the settings.
+PLUGINS: dict[str, Schema] = {
+    "visualizer": {
+        **_spot(360, 0, {"x": 50, "y": 88}),
+        "style": ("bars", _one_of("bars", "blocks", "mirror", "wave", "silk", "ridges", "sparks", "city", "orbit")),
+        "lines": (61, _one_of(11, 31, 61, 121, 241)),
+        "detail": ("fast", _one_of("fast", "balanced", "precise")),
+        "width": (900, _number(120, 3840)),
+        "height": (240, _number(40, 1200)),
+        "contrast": (50, _number(0, 100)),
+        "smooth": (45, _number(0, 100)),
+        "speed": (55, _number(0, 100)),
+        "paint": ("gradient", _one_of("accent", "gradient", "text", "custom")),
+        "color": ("#ffffff", _color),
+        "opacity": (100, _number(20, 100)),
+        "gap": (30, _number(0, 80)),  # percent of each line's space
+        "round": (True, _boolean),
+        "outline": (False, _boolean),
+        "hold": (False, _boolean),
+        "cover": (True, _boolean),
+        # True levels, in dBFS, instead of the movement that follows the volume.
+        "technical": (False, _boolean),
+        "curve": ("linear", _one_of("linear", "decibel")),
+        "floor": (-72, _number(-120, -24)),
+        "ceiling": (-18, _number(-60, 0)),
+        "fall": (60, _number(6, 120)),  # dB per second
+        "scale": (True, _boolean),
+        "readout": (True, _boolean),
+    },
+    "playing": {
+        **_spot(300, 22, {"x": 4, "y": 88}),
+        "style": ("frame", _one_of("frame", "poster", "vinyl", "ticket", "cassette", "strip")),
+        "size": (100, _number(40, 250)),
+        "cover": (True, _boolean),
+        "title": (True, _boolean),
+        "artist": (True, _boolean),
+        "progress": (True, _boolean),
+    },
+    "controls": {
+        **_spot(260, 78, {"x": 50, "y": 70}),
+        "style": ("plain", _one_of("plain", "pill", "tiles")),
+        "size": (100, _number(40, 250)),
+        "seek": (True, _boolean),
+        "volume": (True, _boolean),
+    },
 }
 
 
-def _valid(schema: dict[str, tuple[Any, Callable[[Any], bool]]], patch: Any) -> dict[str, Any]:
+def _valid(schema: Schema, patch: Any) -> dict[str, Any]:
     return {key: value for key, value in patch.items() if key in schema and schema[key][1](value)} if isinstance(patch, dict) else {}
 
 
 # key: (default, check)
-SCHEMA: dict[str, tuple[Any, Callable[[Any], bool]]] = {
+SCHEMA: Schema = {
     "mode": ("kinetic", _one_of(*MODES)),
     "size": (100, _number(40, 250)),
     "stage": (False, _boolean),
@@ -113,7 +160,8 @@ class Settings:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.values: dict[str, Any] = {key: default for key, (default, _) in SCHEMA.items()}
-        self.values["visualizer"] = {key: default for key, (default, _) in VISUALIZER.items()}
+        for name, schema in PLUGINS.items():
+            self.values[name] = {key: default for key, (default, _) in schema.items()}
         try:
             stored = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -129,10 +177,11 @@ class Settings:
             if key in SCHEMA and SCHEMA[key][1](value) and self.values[key] != value:
                 self.values[key] = value
                 changed = True
-        if isinstance(patch, dict) and "visualizer" in patch:
-            merged = {**self.values["visualizer"], **_valid(VISUALIZER, patch["visualizer"])}
-            changed = changed or merged != self.values["visualizer"]
-            self.values["visualizer"] = merged
+        for name, schema in PLUGINS.items():
+            if isinstance(patch, dict) and name in patch:
+                merged = {**self.values[name], **_valid(schema, patch[name])}
+                changed = changed or merged != self.values[name]
+                self.values[name] = merged
         return changed
 
     def update(self, patch: Any) -> bool:

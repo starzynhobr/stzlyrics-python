@@ -8,6 +8,7 @@ import { layoutOverlay, placeFromWindow, raiseOverlay } from './lib/desktop'
 import { strings } from './lib/i18n'
 import { fontsReady } from './lib/measure'
 import { isOnTop } from './lib/modes'
+import { PLUGINS } from './lib/plugins'
 import { useSong } from './lib/song'
 import { accentOf, clock, connect, getState, reloadLyrics, shadeOf, updateSettings, useStore } from './lib/store'
 import './overlay.css'
@@ -28,19 +29,22 @@ function Overlay() {
     void invoke('update_tray', { ...tray, reload })
   }, [language])
 
-  const visualizer = settings?.visualizer.on
+  const plugins = settings && PLUGINS.filter((name) => settings[name].on).join()
   useEffect(() => {
-    if (!desktop || visualizer === undefined) return
-    void WebviewWindow.getByLabel('visualizer').then((open) => {
-      if (!visualizer) return open?.destroy()
-      if (open) return
-      // Shows itself once it knows its size and place.
-      new WebviewWindow('visualizer', {
-        url: 'visualizer.html', title: 'STZLyrics', visible: false, transparent: true, decorations: false, shadow: false, resizable: false,
-        maximizable: false, minimizable: false, skipTaskbar: true, focusable: false, focus: false,
+    if (!desktop || plugins === null) return
+    for (const name of PLUGINS) {
+      const wanted = plugins.split(',').includes(name)
+      void WebviewWindow.getByLabel(name).then((open) => {
+        if (!wanted) return open?.destroy()
+        if (open) return
+        // Shows itself once it knows its size and place.
+        new WebviewWindow(name, {
+          url: `plugin.html?name=${name}`, title: 'STZLyrics', visible: false, transparent: true, decorations: false, shadow: false, resizable: false,
+          maximizable: false, minimizable: false, skipTaskbar: true, focusable: false, focus: false,
+        })
       })
-    })
-  }, [visualizer])
+    }
+  }, [plugins])
 
   const visible = Boolean(settings?.visible && (track || fatal))
 

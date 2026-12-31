@@ -1,0 +1,69 @@
+.np { position: relative; overflow: hidden; text-align: left; }
+.np * { box-sizing: border-box; }
+.np > div { position: absolute; inset: 0; }
+.np-cover { display: block; object-fit: cover; flex: none; }
+.np-blank { display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), var(--second)); color: var(--on); }
+.np-blank svg { width: 46%; }
+.np-fit { display: block; }
+/* Room for descenders, which the line height leaves out. */
+.np-fit > span { display: block; padding-bottom: 0.2em; margin-bottom: -0.2em; overflow: hidden; white-space: pre; text-overflow: ellipsis; }
+.np-column { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.np-wide { letter-spacing: 0.04em; }
+.np-soft { opacity: 0.82; }
+.np-shadow :is(.np-frame, .np-vinyl, .np-strip) .np-column { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7)) drop-shadow(0 2px 9px rgb(0 0 0 / 0.4)); }
+.np-in { animation: np-in 0.65s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes np-in { from { opacity: 0; transform: translateY(0.45em); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: none; clip-path: inset(-20% -5% -20% -5%); } }
+.np-line { position: relative; display: block; flex: none; height: 5px; overflow: hidden; }
+.np-line::before { content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0.28; }
+.np-line > i { position: absolute; inset: 0; background: var(--accent); transform-origin: 0 0; transition: transform 0.5s linear; }
+.np-line.mt { width: min(100%, 300px); margin-top: 12px; }
+
+.np-frame { display: flex; gap: 24px; }
+.np-mount { flex: none; display: grid; place-items: center; width: 190px; height: 190px; background: var(--accent); animation: np-pop 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.np-mount .np-cover { width: 152px; height: 152px; }
+@keyframes np-pop { from { opacity: 0; transform: scale(0.86); } }
+
+.np-back { position: absolute; right: 0; top: 0; width: 330px; height: 330px; animation: np-pop 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.np-shout { position: absolute; left: 4px; bottom: 74px; }
+.np-shout > span { overflow: visible; }
+.np-shadow .np-shout { filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.55)) drop-shadow(0 4px 18px rgb(0 0 0 / 0.45)); }
+.np-foot { position: absolute; left: 4px; right: 0; bottom: 6px; display: flex; align-items: center; gap: 16px; height: 50px; }
+.np-foot .np-line { flex: 1; }
+.np-tag { padding: 4px 14px; background: var(--accent); color: var(--on); }
+
+.np-disc { position: absolute; top: 8px; width: 224px; height: 224px; animation: np-slide 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes np-slide { from { transform: translateX(-96px); } }
+.np-record { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: repeating-radial-gradient(circle, #0d0c0f 0 1.6px, #232128 2.2px 3.2px); animation: np-turn 3.6s linear infinite; }
+.np-record .np-cover { width: 84px; height: 84px; border-radius: 50%; mask: radial-gradient(circle, transparent 5px, #000 5.8px); outline: 3px solid var(--accent); }
+.np-shine { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 8%, rgb(255 255 255 / 0.2) 13%, transparent 19% 58%, rgb(255 255 255 / 0.16) 63%, transparent 69%); }
+.np-sleeve { position: absolute; left: 0; top: 10px; width: 220px; height: 220px; box-shadow: 5px 0 14px rgb(0 0 0 / 0.45); }
+.np-vinyl .np-column { position: absolute; top: 0; bottom: 0; }
+.np-paused { animation-play-state: paused !important; }
+@keyframes np-turn { to { transform: rotate(1turn); } }
+
+.np-ticket { display: flex; background: #f3ecdd; color: #1c1714; mask: radial-gradient(circle 13px at 0 50%, transparent 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 13px at 100% 50%, transparent 97%, #000) 100% 0 / 51% 100% no-repeat; }
+.np-stub { width: 210px; height: 210px; border-right: 6px solid var(--accent); animation: np-pop 0.6s backwards; }
+.np-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding-left: 24px; }
+.np-times { display: flex; align-items: center; gap: 10px; margin-top: 4px; font: 500 19px 'Barlow Condensed', sans-serif; font-variant-numeric: tabular-nums; }
+.np-times b { flex: 1; max-width: 170px; border-top: 2px dashed currentColor; opacity: 0.5; }
+.np-code { flex: none; display: flex; flex-direction: column; gap: 2px; width: 116px; padding: 18px 30px 18px 20px; border-left: 3px dotted rgb(28 23 20 / 0.45); }
+.np-code i { background: currentColor; transition: opacity 0.4s; }
+
+.np-cassette { border-radius: 14px; background: linear-gradient(#2c2930, #1d1b21); box-shadow: inset 0 0 0 2px #46424c; }
+.np-screw { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(45deg, #77727e 42%, #2a272e 42% 58%, #77727e 58%); }
+.np-label { position: absolute; left: 30px; right: 30px; top: 18px; height: 92px; display: flex; align-items: center; gap: 14px; padding: 0 14px 0 9px; border-radius: 6px 6px 0 0; background: #f3ecdd; color: #221c19; }
+.np-label .np-cover { width: 74px; height: 74px; }
+.np-ruled { flex: 1; min-width: 0; padding-left: 4px; }
+.np-ruled .np-fit + .np-fit { margin-top: 3px; padding-top: 3px; border-top: 1.5px solid rgb(34 28 25 / 0.3); }
+.np-band { position: absolute; left: 30px; right: 30px; top: 110px; height: 94px; border-radius: 0 0 6px 6px; background: linear-gradient(var(--accent) 0 62%, var(--second) 62%); }
+.np-window { position: absolute; left: 110px; top: 122px; width: 210px; height: 60px; }
+.np-reel { animation: np-turn 4s linear infinite reverse; }
+.np-base { position: absolute; left: 76px; right: 76px; bottom: 2px; height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 26px; background: #36323b; clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%); }
+.np-base i { width: 13px; height: 13px; border-radius: 50%; background: #121015; }
+.np-base i:nth-child(2n + 2):not(:last-child), .np-base i:nth-child(3) { width: 9px; height: 9px; }
+
+.np-strip { display: flex; align-items: center; gap: 12px; padding: 0 4px 0 6px; }
+.np-strip .np-cover { animation: np-pop 0.5s backwards; }
+.np-floor { position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; }
+
+@media (prefers-reduced-motion: reduce) { .np-in, .np-mount, .np-back, .np-disc, .np-stub { animation: none; } }

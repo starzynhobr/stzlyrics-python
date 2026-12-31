@@ -99,8 +99,3 @@ export class Meter {
   /** Nothing left to move above `floor`. */
   still = (floor: number) => this.held.every((level) => level <= floor)
 }
-
-export const DEFAULT_VISUALIZER: VisualizerSettings = {
-  on: false, lines: 61, detail: 'balanced', width: 900, height: 260, curve: 'linear', floor: -72, ceiling: -18, fall: 60, gap: 30, hold: true, scale: true, readout: true,
-  top: false, monitor: null, place: { x: 50, y: 88 },
-}

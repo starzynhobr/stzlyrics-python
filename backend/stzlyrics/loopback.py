@@ -13,16 +13,16 @@ _ole32.CoTaskMemFree.argtypes = [c_void_p]
 _ole32.CoTaskMemFree.restype = None
 
 
-def _guid(text: str) -> ctypes.Array:
+def guid(text: str) -> ctypes.Array:
     return (ctypes.c_byte * 16).from_buffer_copy(uuid.UUID(text).bytes_le)
 
 
-CLSID_ENUMERATOR = _guid("BCDE0395-E52F-467C-8E3D-C4579291692E")
-IID_ENUMERATOR = _guid("A95664D2-9614-4F35-A746-DE8DB63617E6")
-IID_AUDIO_CLIENT = _guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2")
-IID_CAPTURE_CLIENT = _guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317")
+CLSID_ENUMERATOR = guid("BCDE0395-E52F-467C-8E3D-C4579291692E")
+IID_ENUMERATOR = guid("A95664D2-9614-4F35-A746-DE8DB63617E6")
+IID_AUDIO_CLIENT = guid("1CB9AD4C-DBFA-4C32-B178-C2F568A703B2")
+IID_CAPTURE_CLIENT = guid("C8ADBD64-E71E-48A0-A4DE-185C395CD317")
 SUBTYPE_FLOAT = uuid.UUID("00000003-0000-0010-8000-00aa00389b71").bytes_le
-FRIENDLY_NAME = _guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14
+FRIENDLY_NAME = guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14
 
 LOOPBACK = 0x00020000
 SILENT = 0x2
@@ -46,7 +46,7 @@ class _Variant(ctypes.Structure):
     _fields_ = [("kind", c_uint16), ("reserved", c_uint16 * 3), ("text", c_wchar_p), ("rest", c_void_p)]
 
 
-class _Com:
+class Com:
     """A COM object: methods are called by their place in the interface."""
 
     def __init__(self) -> None:
@@ -64,8 +64,8 @@ class _Com:
             self.pointer = c_void_p()
 
 
-def _default_device() -> _Com:
-    enumerator, device = _Com(), _Com()
+def default_device() -> Com:
+    enumerator, device = Com(), Com()
     result = _ole32.CoCreateInstance(byref(CLSID_ENUMERATOR), None, 23, byref(IID_ENUMERATOR), byref(enumerator.pointer))
     if result:
         raise OSError(f"No audio service: {result & 0xFFFFFFFF:#x}")
@@ -76,7 +76,7 @@ def _default_device() -> _Com:
     return device
 
 
-def _device_id(device: _Com) -> str:
+def _device_id(device: Com) -> str:
     text = c_wchar_p()
     device.call(5, (c_void_p, ctypes.addressof(text)))
     try:
@@ -85,8 +85,8 @@ def _device_id(device: _Com) -> str:
         _ole32.CoTaskMemFree(ctypes.cast(text, c_void_p))
 
 
-def _device_name(device: _Com) -> str:
-    store, value = _Com(), _Variant()
+def _device_name(device: Com) -> str:
+    store, value = Com(), _Variant()
     key = _PropertyKey(*FRIENDLY_NAME)
     device.call(4, (c_uint32, 0), (c_void_p, ctypes.addressof(store.pointer)))
     try:
@@ -103,7 +103,7 @@ def start_com() -> None:
 
 
 def default_output() -> str:
-    device = _default_device()
+    device = default_device()
     try:
         return _device_id(device)
     finally:
@@ -114,8 +114,8 @@ class Loopback:
     """Listens to the default output until closed. Any failure, such as an unplugged device, raises OSError."""
 
     def __init__(self) -> None:
-        self._client, self._capture = _Com(), _Com()
-        device = _default_device()
+        self._client, self._capture = Com(), Com()
+        device = default_device()
         try:
             self.id, self.name = _device_id(device), _device_name(device)
             device.call(3, (c_void_p, ctypes.addressof(IID_AUDIO_CLIENT)), (c_uint32, 23), (c_void_p, None), (c_void_p, ctypes.addressof(self._client.pointer)))

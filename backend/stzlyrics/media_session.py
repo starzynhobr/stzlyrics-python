@@ -196,6 +196,10 @@ class MediaSessionService:
         self._cover_since = 0.0
         self._cover_reads = 0
         self._cover_data: bytes | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._manager: Any = None
+        self._soon: asyncio.Event | None = None
+        self._last_state = MediaState.empty()
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
@@ -212,6 +216,36 @@ class MediaSessionService:
 
     def set_poll_interval_ms(self, poll_interval_ms: int) -> None:
         self._poll_interval_ms = max(150, int(poll_interval_ms))
+
+    def control(self, action: str, seconds: float = 0.0) -> None:
+        """previous, next, toggle or seek (by `seconds`), on the player the app follows. Never waits."""
+        if self._loop is not None and self._manager is not None:
+            asyncio.run_coroutine_threadsafe(self._control(action, seconds), self._loop)
+
+    async def _control(self, action: str, seconds: float) -> None:
+        session = self._pick_session(self._manager)
+        if session is None:
+            return
+        try:
+            if action == "seek":
+                state = self._last_state
+                position = state.position_seconds + (time.time() - state.polled_at if state.is_playing else 0.0) + seconds
+                if state.duration_seconds > 0:
+                    position = min(position, state.duration_seconds - 0.5)
+                await session.try_change_playback_position_async(int(max(0.0, position) * 10_000_000))
+            elif action == "toggle":
+                await session.try_toggle_play_pause_async()
+            elif action == "next":
+                await session.try_skip_next_async()
+            elif action == "previous":
+                await session.try_skip_previous_async()
+        except Exception as exc:  # pragma: no cover - depends on the player
+            logger.info("The player refused %s: %s", action, exc)
+            return
+        # Show the change now instead of at the next poll.
+        await asyncio.sleep(0.08)
+        if self._soon is not None:
+            self._soon.set()
 
     def _thread_main(self) -> None:
         try:
@@ -232,6 +266,7 @@ class MediaSessionService:
             self._on_state(MediaState.empty())
             return
 
+        self._manager, self._loop, self._soon = manager, asyncio.get_running_loop(), asyncio.Event()
         missed = 0
         while not self._stop_event.is_set():
             state: MediaState | None = None
@@ -248,12 +283,17 @@ class MediaSessionService:
                 self._on_error(f"Erro no polling GSMTC: {exc}")
             if state is not None and state.is_active:
                 missed = 0
+                self._last_state = state
                 self._on_state(state)
             else:
                 missed += 1
                 if missed > MISSED_POLLS_ALLOWED:
                     self._on_state(MediaState.empty())
-            await asyncio.sleep(self._poll_interval_ms / 1000.0)
+            try:
+                await asyncio.wait_for(self._soon.wait(), self._poll_interval_ms / 1000.0)
+                self._soon.clear()
+            except asyncio.TimeoutError:
+                pass
 
     async def _poll_once(self, manager: Any) -> MediaState:
         session = self._pick_session(manager)
