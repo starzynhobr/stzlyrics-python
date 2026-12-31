@@ -143,6 +143,8 @@ SCHEMA: Schema = {
     "accent": (None, lambda value: value in (None, "desktop") or _color(value)),
     "text": ("#ffffff", _color),
     "shadow": (True, _boolean),
+    # How much the lyrics move with the sound, in percent; 0 does not listen.
+    "beat": (50, _number(0, 100)),
     # Percent of the free space of the monitor, so places survive resolution changes.
     "places": ({}, _by_mode(_place)),
     "monitor": (None, lambda value: value is None or (isinstance(value, str) and len(value) < 200)),
@@ -157,12 +159,31 @@ SCHEMA: Schema = {
 }
 
 
+# What a theme may set. Themes come from other people too, so everything else is left out.
+LOOK = ("mode", "size", "stage", "night", "accent", "text", "shadow", "beat", "places", "top")
+MAX_THEMES = 40
+
+
+def _theme(value: Any) -> dict[str, Any] | None:
+    if not isinstance(value, dict) or not isinstance(value.get("name"), str) or not isinstance(value.get("look"), dict):
+        return None
+    name, look = value["name"].strip()[:40], value["look"]
+    if not name:
+        return None
+    clean = _valid({key: SCHEMA[key] for key in LOOK}, look)
+    for plugin, schema in PLUGINS.items():
+        if plugin in look:
+            clean[plugin] = {key: item for key, item in _valid(schema, look[plugin]).items() if key != "monitor"}
+    return {"name": name, "look": clean}
+
+
 class Settings:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.values: dict[str, Any] = {key: default for key, (default, _) in SCHEMA.items()}
         for name, schema in PLUGINS.items():
             self.values[name] = {key: default for key, (default, _) in schema.items()}
+        self.values["themes"] = []
         try:
             stored = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -183,6 +204,10 @@ class Settings:
                 merged = {**self.values[name], **_valid(schema, patch[name])}
                 changed = changed or merged != self.values[name]
                 self.values[name] = merged
+        if isinstance(patch, dict) and isinstance(patch.get("themes"), list):
+            themes = [theme for theme in map(_theme, patch["themes"]) if theme][:MAX_THEMES]
+            changed = changed or themes != self.values["themes"]
+            self.values["themes"] = themes
         return changed
 
     def update(self, patch: Any) -> bool:

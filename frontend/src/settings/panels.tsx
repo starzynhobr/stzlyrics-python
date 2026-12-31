@@ -3,7 +3,7 @@ import { availableMonitors, primaryMonitor } from '@tauri-apps/api/window'
 import { useEffect, useState } from 'react'
 import { strings } from '../lib/i18n'
 import { isOnTop, MODE_ORDER, MODES, placeOf } from '../lib/modes'
-import { accentOf, clearCache, type State } from '../lib/store'
+import { accentOf, clearCache, type State, updateSettings } from '../lib/store'
 import { LANGUAGES, type Language, type Settings } from '../lib/types'
 import type { Updates } from '../lib/update'
 import { Choice, Heading, Select, Slider, Toggle } from './controls'
@@ -34,6 +34,7 @@ export function StylePanel({ settings, t, change }: PanelProps) {
         })}
       </div>
       <Slider label={t.size} value={settings.size} min={40} max={250} step={5} text={(settings.size / 100).toLocaleString(settings.language, { style: 'percent' })} onChange={(size) => change({ size })} />
+      {mode !== 'terminal' && <Slider label={t.beat} hint={t.beatHint} value={settings.beat} min={0} max={100} step={5} text={(settings.beat / 100).toLocaleString(settings.language, { style: 'percent' })} onChange={(beat) => change({ beat })} />}
       {(mode === 'kinetic' || mode === 'terminal') && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-semibold">{mode === 'kinetic' ? t.background : t.theme}</span>
@@ -226,24 +227,34 @@ function UpdateRow({ t, updates }: Pick<PanelProps, 't' | 'updates'>) {
   )
 }
 
-export function AppPanel({ state, settings, t, updates, change }: PanelProps) {
-  const [boot, setBoot] = useState(false)
-  const [asking, setAsking] = useState(false)
+/** Whether the app opens with Windows. */
+export function useBoot() {
+  const [on, setOn] = useState(false)
   // A development build must not register itself to start with Windows.
-  const canBoot = isTauri() && !import.meta.env.DEV
+  const can = isTauri() && !import.meta.env.DEV
   useEffect(() => {
-    if (canBoot) void invoke<boolean>('plugin:autostart|is_enabled').then(setBoot)
-  }, [canBoot])
-  const toggleBoot = async (on: boolean) => {
-    await invoke(`plugin:autostart|${on ? 'enable' : 'disable'}`)
-    setBoot(on)
+    if (can) void invoke<boolean>('plugin:autostart|is_enabled').then(setOn)
+  }, [can])
+  const set = async (wanted: boolean) => {
+    await invoke(`plugin:autostart|${wanted ? 'enable' : 'disable'}`)
+    setOn(wanted)
   }
+  return { on, can, set }
+}
+
+export function AppPanel({ state, settings, t, updates, change }: PanelProps) {
+  const boot = useBoot()
+  const [asking, setAsking] = useState(false)
   return (
     <>
       <Select label={t.language} value={settings.language} options={LANGUAGES} onChange={(language) => change({ language: language as Language })} />
       <div>
         <Toggle label={t.visible} hint={t.visibleHint} on={settings.visible} onChange={(visible) => change({ visible })} />
-        <Toggle label={t.boot} hint={t.bootHint} on={boot} disabled={!canBoot} onChange={toggleBoot} />
+        <Toggle label={t.boot} hint={t.bootHint} on={boot.on} disabled={!boot.can} onChange={boot.set} />
+        <div className="flex min-h-16 items-center justify-between gap-4 border-t-2 border-ink py-2">
+          <span><span className="block font-semibold">{t.welcome.label}</span><span className="block text-sm">{t.welcome.againHint}</span></span>
+          <button className="hoverable h-12 flex-none px-3.5 font-semibold" onClick={() => updateSettings({ onboarded: false })}>{t.welcome.again}</button>
+        </div>
         <div className="flex flex-wrap items-center gap-2.5 border-t-2 border-ink pt-4">
           <div className="flex-[1_1_200px]">
             <div className="font-semibold">{t.cache}</div>

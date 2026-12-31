@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const de: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'Dieser Songtext hat keine Zeitangaben', missing: 'Kein Songtext für diesen Titel', offline: 'Offline. Neuer Versuch läuft' },
-  tabs: { style: 'Stil', colors: 'Farben', place: 'Position', rhythm: 'Timing', plugins: 'Plugins', app: 'App' },
+  tabs: { themes: 'Themes', style: 'Stil', colors: 'Farben', place: 'Position', rhythm: 'Timing', plugins: 'Plugins', app: 'App' },
   modes: {
     minimal: ['Minimal', 'Nur die aktuelle Zeile'], detailed: ['Details', 'Zeile, Interpret und Titel'], context: ['Kontext', 'Zwei Zeilen davor und danach'],
     karaoke: ['Karaoke', 'Färbt sich zum Gesang'], kinetic: ['Kinetisch', 'Jede Zeile ein Poster'], terminal: ['Terminal', 'Anzeige mit Uhr'],
@@ -32,6 +32,19 @@ export const de: typeof pt = {
   update: {
     version: 'Version', to: (version) => `Auf ${version} aktualisieren`, check: 'Nach Updates suchen', latest: 'Du hast schon die neueste Version', checking: 'Suche läuft',
     downloading: 'Wird geladen', failed: 'Das hat nicht geklappt. Versuch es später noch mal', hint: 'Du bekommst Bescheid, wenn es eine neue gibt', restarts: 'Die App schließt und öffnet sich von selbst',
+  },
+  beat: 'Beat', beatHint: 'Wie stark der Songtext mit dem Klang pulsiert. Bei 0 % bleibt er ruhig',
+  themes: {
+    names: { lyrics: 'Nur der Text', neon: 'Neon', turntable: 'Plattenspieler', horizon: 'Horizont', mixtape: 'Mixtape', party: 'Party', orbit: 'Orbit', minimal: 'Minimal' },
+    about: 'Ein Klick ändert den ganzen Desktop. Dein jetziges Aussehen geht verloren, wenn du es nicht speicherst oder rückgängig machst.', yours: 'Deine Themes', mine: 'Mein Theme', name: 'Name des Themes', save: 'Speichern', code: 'Code einfügen', add: 'Hinzufügen', share: 'Code kopieren', remove: 'Löschen', copied: 'Code kopiert. Schick ihn weiter', added: 'Theme hinzugefügt und angewendet', badCode: 'Dieser Code ist kein Theme',
+  },
+  welcome: {
+    label: 'Ersteinrichtung', again: 'Wiederholen', againHint: 'Öffnet die Schritte vom ersten Start erneut', back: 'Zurück', next: 'Weiter', skip: 'Überspringen', finish: 'Fertig', adjust: 'Zu den Einstellungen',
+    step: (at: number, of: number) => `Schritt ${at} von ${of}`,
+    hello: ['Deine Musik, auf deinem Bildschirm.', 'Der Songtext erscheint auf dem Desktop, im Takt des Gesangs. Machen wir ihn zu deinem?'],
+    theme: ['Wähle einen Look.', 'Klick und schau auf deinen Desktop: Er ist sofort da. Du kannst ihn jederzeit ändern.'],
+    place: ['Wo und wie.', 'Letzte Details. Später lässt sich alles verschieben.'],
+    done: ['Alles bereit.', 'Spiel einen Song ab. Die App wohnt hier, neben der Uhr: Klick auf das Symbol, um zu den Einstellungen zurückzukehren.'],
   },
   plugins: {
     names: { visualizer: ['Visualizer', 'Klang in Bewegung'], playing: ['Läuft gerade', 'Cover, Titel und Interpret'], controls: ['Steuerung', 'Zurück, Pause, Vor und Lautstärke'] },

@@ -189,8 +189,11 @@ class Engine:
     # --- visualizer ---------------------------------------------------------------
 
     def _configure_visualizer(self) -> None:
-        wanted = self.settings.values["visualizer"]
-        self.visualizer.configure(wanted["on"], wanted["lines"], wanted["detail"])
+        values = self.settings.values
+        wanted = values["visualizer"]
+        # The terminal is a panel: it does not move with the beat.
+        pulse = values["beat"] > 0 and values["visible"] and values["mode"] != "terminal"
+        self.visualizer.configure((wanted["lines"], wanted["detail"]) if wanted["on"] else None, pulse)
 
     def _emit_audio(self, message: dict[str, Any]) -> None:
         # Not under the lock: levels come 60 times a second, and `stop` waits for that thread.

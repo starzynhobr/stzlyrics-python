@@ -37,17 +37,17 @@ def test_listens_only_while_it_is_on(monkeypatch):
     monkeypatch.setattr("stzlyrics.visualizer.loopback.default_output", lambda: "Speakers")
     sent = []
     visualizer = Visualizer(sent.append, Source)
-    visualizer.configure(False, 31, "balanced")
+    visualizer.configure(None)
     time.sleep(0.05)
     assert not sent and not Source.opened
-    visualizer.configure(True, 31, "balanced")
+    visualizer.configure((31, "balanced"))
     until(lambda: len(sent) > 30)
     assert sent[0] == {"type": "audio", "device": "Speakers", "rate": 48_000}
     assert len(sent[-1]["levels"]) == 31 and abs(max(sent[-1]["levels"]) + 20) < 0.2
     assert abs(sent[-1]["peak"][0] - 1000) < 0.1
-    visualizer.configure(True, 121, "fast")
+    visualizer.configure((121, "fast"))
     until(lambda: len(sent[-1]["levels"]) == 121)
-    visualizer.configure(False, 121, "fast")
+    visualizer.configure(None)
     until(lambda: Source.closed == 1)
     count = len(sent)
     time.sleep(0.1)
@@ -68,7 +68,7 @@ def test_recovers_when_the_output_disappears(monkeypatch):
 
     sent = []
     visualizer = Visualizer(sent.append, open_source)
-    visualizer.configure(True, 11, "balanced")
+    visualizer.configure((11, "balanced"))
     until(lambda: any(m["type"] == "bands" for m in sent))
     assert sent[0]["device"] is None
     visualizer.stop()
@@ -80,3 +80,22 @@ def test_settings_merge_field_by_field(tmp_path):
     kept = Settings(tmp_path / "s.json").values["visualizer"]
     assert (kept["on"], kept["lines"], kept["height"]) == (True, 61, 400) and "what" not in kept
     assert not settings.update({"visualizer": {"height": 400}})
+
+
+class Kicks(Source):
+    def read(self):
+        start = self.at
+        time_ = np.arange(start, start + len(super().read())) / self.rate
+        wave = 0.4 * np.sin(2 * np.pi * 60 * time_) * np.exp(-(time_ % 0.3) * 20)
+        return np.column_stack([wave, wave]).astype(np.float32)
+
+
+def test_the_beat_alone_needs_no_bands(monkeypatch):
+    monkeypatch.setattr("stzlyrics.visualizer.loopback.default_output", lambda: "Speakers")
+    sent = []
+    visualizer = Visualizer(sent.append, Kicks)
+    visualizer.configure(None, True)
+    until(lambda: any(m["type"] == "pulse" and m["beat"] > 0.5 for m in sent))
+    time.sleep(0.1)
+    assert not any(m["type"] == "bands" for m in sent)
+    visualizer.stop()

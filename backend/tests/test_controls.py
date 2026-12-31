@@ -52,3 +52,12 @@ def test_every_plugin_keeps_only_valid_settings(tmp_path):
         assert settings.update({name: {"on": True, "barWidth": 5, "style": "nope", "taskbar": True}})
         kept = settings.values[name]
         assert kept["on"] and kept["taskbar"] and kept["barWidth"] == schema["barWidth"][0] and kept["style"] == schema["style"][0]
+
+
+def test_themes_keep_only_what_a_look_may_set(tmp_path):
+    settings = Settings(tmp_path / "s.json")
+    look = {"mode": "karaoke", "size": 9999, "through": False, "language": "ja", "visualizer": {"on": True, "style": "city", "monitor": "X", "lines": 7}}
+    assert settings.update({"themes": [{"name": "  Mine ", "look": look}, {"name": "", "look": {}}, "nonsense", {"name": "x"}]})
+    expected = [{"name": "Mine", "look": {"mode": "karaoke", "visualizer": {"on": True, "style": "city"}}}]
+    assert settings.values["themes"] == expected == Settings(tmp_path / "s.json").values["themes"]
+    assert settings.update({"themes": []}) and settings.values["themes"] == []

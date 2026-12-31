@@ -15,6 +15,9 @@
 @property --accent { syntax: '<color>'; inherits: true; initial-value: #fff; }
 .scene { transition: --accent 1.2s; }
 
+/* A light behind the words that follows the beat; only its opacity changes, which costs nothing to draw. */
+.bloom { position: absolute; left: 50%; top: 50%; width: 92%; height: 100%; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 42%, transparent), color-mix(in srgb, var(--accent) 17%, transparent) 45%, transparent); }
+
 /* --- Kinetic --- */
 .k-camera, .k-poster { position: absolute; inset: 0; }
 .k-camera { animation: k-camera linear both; }

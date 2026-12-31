@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const fr: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'Ces paroles ne sont pas synchronisées', missing: 'Pas de paroles pour ce titre', offline: 'Hors connexion. Nouvel essai en cours' },
-  tabs: { style: 'Style', colors: 'Couleurs', place: 'Position', rhythm: 'Rythme', plugins: 'Plugins', app: 'Appli' },
+  tabs: { themes: 'Thèmes', style: 'Style', colors: 'Couleurs', place: 'Position', rhythm: 'Rythme', plugins: 'Plugins', app: 'Appli' },
   modes: {
     minimal: ['Minimal', 'Juste la ligne en cours'], detailed: ['Détaillé', 'Ligne, artiste et titre'], context: ['Contexte', 'Deux lignes avant et après'],
     karaoke: ['Karaoké', 'Se colore au fil du chant'], kinetic: ['Cinétique', 'Une affiche par ligne'], terminal: ['Terminal', 'Panneau avec horloge'],
@@ -32,6 +32,19 @@ export const fr: typeof pt = {
   update: {
     version: 'Version', to: (version) => `Passer à la version ${version}`, check: 'Rechercher une mise à jour', latest: 'Tu as déjà la dernière version', checking: 'Recherche en cours',
     downloading: 'Téléchargement', failed: 'Ça n’a pas marché. Réessaie un peu plus tard', hint: 'Une notification t’attendra à la prochaine sortie', restarts: 'L’appli se ferme et se rouvre toute seule',
+  },
+  beat: 'Pulsation', beatHint: 'À quel point les paroles vibrent avec le son. À 0 %, elles restent immobiles',
+  themes: {
+    names: { lyrics: 'Paroles seules', neon: 'Néon', turntable: 'Platine', horizon: 'Horizon', mixtape: 'Mixtape', party: 'Fête', orbit: 'Orbite', minimal: 'Minimaliste' },
+    about: 'Un clic change tout le bureau. Votre apparence actuelle disparaît si vous ne l’enregistrez pas ou n’annulez pas.', yours: 'Vos thèmes', mine: 'Mon thème', name: 'Nom du thème', save: 'Enregistrer', code: 'Collez un code', add: 'Ajouter', share: 'Copier le code', remove: 'Supprimer', copied: 'Code copié. Envoyez-le à quelqu’un', added: 'Thème ajouté et appliqué', badCode: 'Ce code n’est pas un thème',
+  },
+  welcome: {
+    label: 'Première configuration', again: 'Refaire', againHint: 'Rouvre les étapes du premier lancement', back: 'Retour', next: 'Continuer', skip: 'Passer', finish: 'Terminer', adjust: 'Voir les réglages',
+    step: (at: number, of: number) => `Étape ${at} sur ${of}`,
+    hello: ['Votre musique, sur votre écran.', 'Les paroles s’affichent sur le bureau, au rythme du chant. On les met à votre goût ?'],
+    theme: ['Choisissez un style.', 'Cliquez et regardez votre bureau : il apparaît aussitôt. Vous pourrez en changer à tout moment.'],
+    place: ['Où et comment.', 'Derniers détails. Tout pourra être déplacé ensuite.'],
+    done: ['Tout est prêt.', 'Lancez un morceau. L’appli vit ici, près de l’horloge : cliquez sur l’icône pour revenir aux réglages.'],
   },
   plugins: {
     names: { visualizer: ['Visualiseur', 'Le son en mouvement'], playing: ['En cours de lecture', 'Pochette, titre et artiste'], controls: ['Commandes', 'Retour, pause, avance et volume'] },

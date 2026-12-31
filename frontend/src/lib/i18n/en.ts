@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const en: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'These lyrics have no timing', missing: 'No lyrics for this track', offline: 'Offline. Trying again' },
-  tabs: { style: 'Style', colors: 'Colors', place: 'Place', rhythm: 'Timing', plugins: 'Plugins', app: 'App' },
+  tabs: { themes: 'Themes', style: 'Style', colors: 'Colors', place: 'Place', rhythm: 'Timing', plugins: 'Plugins', app: 'App' },
   modes: {
     minimal: ['Minimal', 'Just the current line'], detailed: ['Detailed', 'Line, artist and track'], context: ['Context', 'Two before, two after'],
     karaoke: ['Karaoke', 'Fills with the voice'], kinetic: ['Kinetic', 'Every line a poster'], terminal: ['Terminal', 'Panel with a clock'],
@@ -32,6 +32,19 @@ export const en: typeof pt = {
   update: {
     version: 'Version', to: (version) => `Update to ${version}`, check: 'Check for updates', latest: 'You have the latest version', checking: 'Checking',
     downloading: 'Downloading', failed: 'That did not work. Try again in a while', hint: 'You will be told when a new one is out', restarts: 'The app closes and opens by itself',
+  },
+  beat: 'Beat', beatHint: 'How much the lyrics pulse with the sound. At 0% they stay still',
+  themes: {
+    names: { lyrics: 'Lyrics only', neon: 'Neon', turntable: 'Turntable', horizon: 'Horizon', mixtape: 'Mixtape', party: 'Party', orbit: 'Orbit', minimal: 'Minimal' },
+    about: 'One click changes the whole desktop. Your current look goes away unless you save it or undo.', yours: 'Your themes', mine: 'My theme', name: 'Theme name', save: 'Save current', code: 'Paste a code', add: 'Add', share: 'Copy code', remove: 'Delete', copied: 'Code copied. Send it to someone', added: 'Theme added and applied', badCode: 'That code is not a theme',
+  },
+  welcome: {
+    label: 'First setup', again: 'Start over', againHint: 'Opens the first-time walkthrough again', back: 'Back', next: 'Continue', skip: 'Skip', finish: 'Finish', adjust: 'See the settings',
+    step: (at: number, of: number) => `Step ${at} of ${of}`,
+    hello: ['Your music, on your screen.', 'Lyrics show up on your desktop, in time with the singer. Shall we make it yours?'],
+    theme: ['Pick a look.', 'Click and watch your desktop: it comes on right away. You can change it anytime.'],
+    place: ['Where and how.', 'Last details. You can drag everything around later.'],
+    done: ['All set.', 'Play a song. The app lives here, near the clock: click the icon to get back to the settings.'],
   },
   plugins: {
     names: { visualizer: ['Visualizer', 'Sound in motion'], playing: ['Now playing', 'Cover, title and artist'], controls: ['Controls', 'Back, pause, forward and volume'] },

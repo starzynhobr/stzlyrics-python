@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const it: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'Questo testo non è sincronizzato', missing: 'Testo non disponibile per questo brano', offline: 'Nessuna connessione. Riprovo' },
-  tabs: { style: 'Stile', colors: 'Colori', place: 'Posizione', rhythm: 'Ritmo', plugins: 'Plugins', app: 'App' },
+  tabs: { themes: 'Temi', style: 'Stile', colors: 'Colori', place: 'Posizione', rhythm: 'Ritmo', plugins: 'Plugins', app: 'App' },
   modes: {
     minimal: ['Minimo', 'Solo il verso attuale'], detailed: ['Dettagliato', 'Verso, artista e brano'], context: ['Contesto', 'Due versi prima e due dopo'],
     karaoke: ['Karaoke', 'Si colora a tempo con la voce'], kinetic: ['Cinetico', 'Un poster per ogni verso'], terminal: ['Terminale', 'Pannello con orologio'],
@@ -32,6 +32,19 @@ export const it: typeof pt = {
   update: {
     version: 'Versione', to: (version) => `Aggiorna alla ${version}`, check: 'Cerca aggiornamenti', latest: 'Hai già l’ultima versione', checking: 'Ricerca in corso',
     downloading: 'Download in corso', failed: 'Non ha funzionato. Riprova tra poco', hint: 'Ti avviseremo quando ne esce una nuova', restarts: 'L’app si chiude e si riapre da sola',
+  },
+  beat: 'Battito', beatHint: 'Quanto il testo pulsa con il suono. A 0% resta fermo',
+  themes: {
+    names: { lyrics: 'Solo il testo', neon: 'Neon', turntable: 'Giradischi', horizon: 'Orizzonte', mixtape: 'Mixtape', party: 'Festa', orbit: 'Orbita', minimal: 'Minimalista' },
+    about: 'Un clic cambia tutto il desktop. L’aspetto attuale sparisce, a meno che tu non lo salvi o annulli.', yours: 'I tuoi temi', mine: 'Il mio tema', name: 'Nome del tema', save: 'Salva l’attuale', code: 'Incolla un codice', add: 'Aggiungi', share: 'Copia codice', remove: 'Elimina', copied: 'Codice copiato. Mandalo a qualcuno', added: 'Tema aggiunto e applicato', badCode: 'Questo codice non è di un tema',
+  },
+  welcome: {
+    label: 'Configurazione iniziale', again: 'Ripeti', againHint: 'Riapre i passaggi della prima volta', back: 'Indietro', next: 'Continua', skip: 'Salta', finish: 'Fine', adjust: 'Vedi le regolazioni',
+    step: (at: number, of: number) => `Passo ${at} di ${of}`,
+    hello: ['La tua musica, sul tuo schermo.', 'Il testo appare sul desktop, a tempo con chi canta. Lo rendiamo tuo?'],
+    theme: ['Scegli un aspetto.', 'Fai clic e guarda il desktop: appare subito. Puoi cambiarlo quando vuoi.'],
+    place: ['Dove e come.', 'Ultimi dettagli. Poi puoi trascinare tutto.'],
+    done: ['Tutto pronto.', 'Fai partire un brano. L’app vive qui, accanto all’orologio: fai clic sull’icona per tornare alle regolazioni.'],
   },
   plugins: {
     names: { visualizer: ['Visualizzatore', 'Il suono in movimento'], playing: ['In riproduzione', 'Copertina, titolo e artista'], controls: ['Controlli', 'Indietro, pausa, avanti e volume'] },

@@ -2,7 +2,7 @@ import type { LyricsStatus } from '../types'
 
 export const pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'Esta letra não tem tempo marcado', missing: 'Sem letra para esta faixa', offline: 'Sem conexão. Tentando de novo' } satisfies Record<LyricsStatus, string>,
-  tabs: { style: 'Estilo', colors: 'Cores', place: 'Lugar', rhythm: 'Ritmo', plugins: 'Plugins', app: 'App' },
+  tabs: { themes: 'Temas', style: 'Estilo', colors: 'Cores', place: 'Lugar', rhythm: 'Ritmo', plugins: 'Plugins', app: 'App' },
   modes: {
     minimal: ['Mínimo', 'Só a frase atual'], detailed: ['Detalhado', 'Frase, artista e faixa'], context: ['Contexto', 'Duas antes, duas depois'],
     karaoke: ['Karaokê', 'Preenche com a voz'], kinetic: ['Cinético', 'Cada frase, um pôster'], terminal: ['Terminal', 'Painel com relógio'],
@@ -32,6 +32,19 @@ export const pt = {
   update: {
     version: 'Versão', to: (version: string) => `Atualizar para ${version}`, check: 'Procurar atualização', latest: 'Você já tem a versão mais recente', checking: 'Procurando',
     downloading: 'Baixando', failed: 'Não deu certo. Tente de novo daqui a pouco', hint: 'O app avisa quando sair uma nova', restarts: 'O app fecha e abre sozinho',
+  },
+  beat: 'Batida', beatHint: 'Quanto a letra pulsa com o som. Em 0%, ela fica parada',
+  themes: {
+    names: { lyrics: 'Só a letra', neon: 'Neon', turntable: 'Toca-discos', horizon: 'Horizonte', mixtape: 'Mixtape', party: 'Festa', orbit: 'Órbita', minimal: 'Minimalista' },
+    about: 'Um clique muda a área de trabalho inteira. Seu tema atual some, a não ser que você o salve ou desfaça.', yours: 'Seus temas', mine: 'Meu tema', name: 'Nome do tema', save: 'Salvar o atual', code: 'Cole um código', add: 'Adicionar', share: 'Copiar código', remove: 'Apagar', copied: 'Código copiado. É só mandar para alguém', added: 'Tema adicionado e aplicado', badCode: 'Esse código não é de um tema',
+  },
+  welcome: {
+    label: 'Configuração inicial', again: 'Refazer', againHint: 'Reabre o passo a passo da primeira vez', back: 'Voltar', next: 'Continuar', skip: 'Pular', finish: 'Concluir', adjust: 'Ver os ajustes',
+    step: (at: number, of: number) => `Passo ${at} de ${of}`,
+    hello: ['Sua música, na sua tela.', 'A letra aparece na área de trabalho, no ritmo de quem canta. Vamos deixar com a sua cara?'],
+    theme: ['Escolha um visual.', 'Clique e olhe a sua área de trabalho: ele já entra em cena. Dá para trocar quando quiser.'],
+    place: ['Onde e como.', 'Últimos detalhes. Depois, dá para arrastar tudo de lugar.'],
+    done: ['Tudo pronto.', 'Dê play em uma música. O app mora aqui, perto do relógio: clique no ícone para voltar aos ajustes.'],
   },
   plugins: {
     names: { visualizer: ['Visualizador', 'O som em movimento'], playing: ['Tocando agora', 'Capa, título e artista'], controls: ['Controles', 'Voltar, pausar, avançar e volume'] },

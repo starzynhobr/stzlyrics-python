@@ -83,6 +83,8 @@ export interface Settings {
   accent: string | null
   text: string
   shadow: boolean
+  /** How much the lyrics move with the sound, in percent. */
+  beat: number
   places: Partial<Record<Mode, Place>>
   monitor: string | null
   top: Partial<Record<Mode, boolean>>
@@ -96,6 +98,18 @@ export interface Settings {
   visualizer: VisualizerSettings
   playing: PlayingSettings
   controls: ControlsSettings
+  themes: Theme[]
+}
+
+/** The settings that make a look; whatever is missing is as it comes. */
+export type Look = Partial<Pick<Settings, 'mode' | 'size' | 'stage' | 'night' | 'accent' | 'text' | 'shadow' | 'beat' | 'places' | 'top'>> & {
+  visualizer?: Partial<VisualizerSettings>
+  playing?: Partial<PlayingSettings>
+  controls?: Partial<ControlsSettings>
+}
+export interface Theme {
+  name: string
+  look: Look
 }
 
 export interface Track {
@@ -122,6 +136,7 @@ export type BackendMessage =
   | { type: 'lyrics'; status: LyricsStatus; lines: Line[] }
   | { type: 'clock'; position: number; duration: number; playing: boolean; at: number }
   | { type: 'bands'; levels: number[]; peak: [number, number] | null }
+  | { type: 'pulse'; beat: number; lift: number }
   | { type: 'audio'; device: string | null; rate: number }
   | { type: 'volume'; level: number; muted: boolean }
   | { type: 'cache'; count: number }

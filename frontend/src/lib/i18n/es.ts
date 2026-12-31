@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const es: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'Esta letra no está sincronizada', missing: 'No hay letra para esta canción', offline: 'Sin conexión. Reintentando' },
-  tabs: { style: 'Estilo', colors: 'Colores', place: 'Posición', rhythm: 'Ritmo', plugins: 'Plugins', app: 'App' },
+  tabs: { themes: 'Temas', style: 'Estilo', colors: 'Colores', place: 'Posición', rhythm: 'Ritmo', plugins: 'Plugins', app: 'App' },
   modes: {
     minimal: ['Mínimo', 'Solo la línea actual'], detailed: ['Detallado', 'Línea, artista y canción'], context: ['Contexto', 'Dos antes y dos después'],
     karaoke: ['Karaoke', 'Se llena al cantar'], kinetic: ['Cinético', 'Cada línea, un cartel'], terminal: ['Terminal', 'Panel con reloj'],
@@ -32,6 +32,19 @@ export const es: typeof pt = {
   update: {
     version: 'Versión', to: (version) => `Actualizar a ${version}`, check: 'Buscar actualizaciones', latest: 'Ya tienes la última versión', checking: 'Buscando',
     downloading: 'Descargando', failed: 'No ha funcionado. Inténtalo de nuevo en un rato', hint: 'Te avisaremos cuando salga una nueva', restarts: 'La aplicación se cierra y se abre sola',
+  },
+  beat: 'Ritmo del sonido', beatHint: 'Cuánto late la letra con el sonido. En 0% se queda quieta',
+  themes: {
+    names: { lyrics: 'Solo la letra', neon: 'Neón', turntable: 'Tocadiscos', horizon: 'Horizonte', mixtape: 'Mixtape', party: 'Fiesta', orbit: 'Órbita', minimal: 'Minimalista' },
+    about: 'Un clic cambia todo el escritorio. Tu aspecto actual desaparece si no lo guardas o deshaces.', yours: 'Tus temas', mine: 'Mi tema', name: 'Nombre del tema', save: 'Guardar el actual', code: 'Pega un código', add: 'Añadir', share: 'Copiar código', remove: 'Borrar', copied: 'Código copiado. Envíaselo a alguien', added: 'Tema añadido y aplicado', badCode: 'Ese código no es de un tema',
+  },
+  welcome: {
+    label: 'Configuración inicial', again: 'Repetir', againHint: 'Vuelve a abrir los pasos de la primera vez', back: 'Atrás', next: 'Continuar', skip: 'Omitir', finish: 'Terminar', adjust: 'Ver los ajustes',
+    step: (at: number, of: number) => `Paso ${at} de ${of}`,
+    hello: ['Tu música, en tu pantalla.', 'La letra aparece en el escritorio, al ritmo de quien canta. ¿La hacemos tuya?'],
+    theme: ['Elige un aspecto.', 'Haz clic y mira tu escritorio: aparece al instante. Puedes cambiarlo cuando quieras.'],
+    place: ['Dónde y cómo.', 'Últimos detalles. Después puedes arrastrarlo todo.'],
+    done: ['Todo listo.', 'Pon una canción. La app vive aquí, junto al reloj: haz clic en el icono para volver a los ajustes.'],
   },
   plugins: {
     names: { visualizer: ['Visualizador', 'El sonido en movimiento'], playing: ['Sonando ahora', 'Portada, título y artista'], controls: ['Controles', 'Atrás, pausa, adelante y volumen'] },

@@ -24,7 +24,7 @@ export const demoLines = (language: Language): Line[] => Array.from({ length: 48
 export const DEMO_SECONDS = 1 + 48 * EVERY
 
 const SETTINGS: Settings = {
-  mode: 'kinetic', size: 100, stage: false, night: false, accent: null, text: '#ffffff', shadow: true, places: {}, monitor: null,
+  mode: 'kinetic', size: 100, stage: false, night: false, accent: null, text: '#ffffff', shadow: true, beat: 50, themes: [], places: {}, monitor: null,
   top: {}, through: true, snap: true, wordOffset: 0, phraseOffset: 0.1, language: 'pt-BR', visible: true, onboarded: false, visualizer: DEFAULT_VISUALIZER, playing: DEFAULT_PLAYING, controls: DEFAULT_CONTROLS,
 }
 
@@ -41,6 +41,7 @@ function playDemoBands(lines: number, receive: (message: BackendMessage) => void
   setInterval(() => {
     const levels = demoLevels(lines, performance.now() / 1000)
     const top = levels.indexOf(Math.max(...levels))
+    receive({ type: 'pulse', beat: Math.exp(-((performance.now() / 500) % 1) * 3), lift: Math.max(0, Math.sin(performance.now() / 4000)) })
     receive({ type: 'bands', levels, peak: [centreOf(lines, top), levels[top]] })
   }, 1000 / 60)
 }

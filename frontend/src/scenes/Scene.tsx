@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { hexToRgb, inkOn, luminance } from '../lib/accent'
 import type { Clock } from '../lib/clock'
 import { shortTitle } from '../lib/compose'
 import { MODES, offsetOf } from '../lib/modes'
+import { Pulse, usePulse } from '../lib/pulse'
 import type { Settings } from '../lib/types'
 import { Karaoke } from './Karaoke'
 import { Kinetic } from './Kinetic'
@@ -41,9 +42,13 @@ function SongName({ song, settings }: { song: Song; settings: Settings }) {
   )
 }
 
+const STILL = new Pulse()
+
 /** A lyric scene at its natural size. The overlay and the preview render exactly the same thing. */
-export function Scene({ song, settings, accent, shade, clock }: { song: Song; settings: Settings; accent: string; shade: number; clock: Clock }) {
+export function Scene({ song, settings, accent, shade, clock, pulse = STILL }: { song: Song; settings: Settings; accent: string; shade: number; clock: Clock; pulse?: Pulse }) {
   const { mode } = settings
+  const root = useRef<HTMLDivElement>(null)
+  usePulse(root, pulse, mode === 'terminal' ? 0 : settings.beat)
   const now = useLine(song, clock, offsetOf(settings))
   const View = VIEWS[mode]
   const named = hasNoLyrics(song) && mode !== 'kinetic' && mode !== 'terminal'
@@ -51,7 +56,8 @@ export function Scene({ song, settings, accent, shade, clock }: { song: Song; se
   // A black shadow would swallow a deep highlight, so that one gets a light halo.
   const deep = luminance(hexToRgb(accent)) < 0.18
   return (
-    <div className={`scene s-${mode}${clock.playing ? '' : ' paused'}${deep ? ' deep' : ''}`} style={style as CSSProperties}>
+    <div ref={root} className={`scene s-${mode}${clock.playing ? '' : ' paused'}${deep ? ' deep' : ''}`} style={style as CSSProperties}>
+      {mode !== 'terminal' && settings.beat > 0 && <i className="bloom" aria-hidden />}
       {named ? <SongName song={song} settings={settings} /> : <View song={song} now={now} settings={settings} clock={clock} playing={clock.playing} />}
       {song.message && !hasNoLyrics(song) && mode !== 'terminal' && <div key={song.message} className={`message${settings.shadow ? ' shade' : ''}`}>{song.message}</div>}
     </div>

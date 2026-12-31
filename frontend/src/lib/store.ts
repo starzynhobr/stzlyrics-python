@@ -9,6 +9,7 @@ import { startDemo } from './demo'
 import { screenOf } from './desktop'
 import { APP_NAME } from './i18n'
 import { PLUGINS, SOME_SCREEN, type PluginScreen } from './plugins'
+import { Pulse } from './pulse'
 import { Spectrum } from './spectrum'
 import type { BackendMessage, Line, LyricsStatus, PluginName, Settings, Track } from './types'
 
@@ -42,6 +43,7 @@ export interface State {
 
 export const clock = new Clock()
 export const spectrum = new Spectrum()
+export const pulse = new Pulse()
 
 let state: State = {
   settings: null, track: null, cover: null, coverAccent: BRAND, desktopAccent: NEUTRAL, desktopShade: 1, wallpaper: null,
@@ -112,6 +114,9 @@ function receive(message: BackendMessage) {
     case 'bands':
       spectrum.report(message.levels, message.peak)
       break
+    case 'pulse':
+      pulse.report(message.beat, message.lift)
+      break
     case 'audio':
       if (message.device === null) spectrum.silence()
       patch({ audio: message.device === null ? null : { device: message.device, rate: message.rate } })
@@ -134,7 +139,7 @@ export async function connect() {
   if (!isTauri()) return startDemo(receive)
   await listen<BackendMessage>('backend', (event) => receive(event.payload))
   // Sent only to the windows that draw them.
-  await getCurrentWebviewWindow().listen<BackendMessage>('bands', (event) => receive(event.payload))
+  await getCurrentWebviewWindow().listen<BackendMessage>('sound', (event) => receive(event.payload))
   send({ cmd: 'hello' })
 }
 

@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const ja: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'この歌詞には時間情報がありません', missing: 'この曲の歌詞が見つかりません', offline: 'オフラインです。再接続しています' },
-  tabs: { style: 'スタイル', colors: '色', place: '位置', rhythm: 'タイミング', plugins: 'プラグイン', app: 'アプリ' },
+  tabs: { themes: 'テーマ', style: 'スタイル', colors: '色', place: '位置', rhythm: 'タイミング', plugins: 'プラグイン', app: 'アプリ' },
   modes: {
     minimal: ['シンプル', '今の行だけ'], detailed: ['詳細', '歌詞、アーティスト名、曲名'], context: ['前後の行', '前後2行ずつ'],
     karaoke: ['カラオケ', '歌声に合わせて色が変わります'], kinetic: ['キネティック', '1行ずつポスター風に表示'], terminal: ['ターミナル', '時計付きのパネル'],
@@ -32,6 +32,19 @@ export const ja: typeof pt = {
   update: {
     version: 'バージョン', to: (version) => `${version} に更新`, check: '更新を確認', latest: '最新バージョンです', checking: '確認しています',
     downloading: 'ダウンロード中', failed: '更新できませんでした。しばらくしてからもう一度お試しください', hint: '新しいバージョンが出るとお知らせします', restarts: 'アプリは自動的に閉じて、開き直します',
+  },
+  beat: 'ビート', beatHint: '音に合わせて歌詞が脈打つ強さ。0%では動きません',
+  themes: {
+    names: { lyrics: '歌詞だけ', neon: 'ネオン', turntable: 'ターンテーブル', horizon: '地平線', mixtape: 'ミックステープ', party: 'パーティー', orbit: 'オービット', minimal: 'ミニマル' },
+    about: 'クリックひとつでデスクトップ全体が変わります。今の見た目は、保存するか元に戻さないかぎり失われます。', yours: '自分のテーマ', mine: 'マイテーマ', name: 'テーマの名前', save: '今の状態を保存', code: 'コードを貼り付け', add: '追加', share: 'コードをコピー', remove: '削除', copied: 'コードをコピーしました。誰かに送ってみましょう', added: 'テーマを追加して適用しました', badCode: 'これはテーマのコードではありません',
+  },
+  welcome: {
+    label: '初期設定', again: 'やり直す', againHint: '初回の手順をもう一度開きます', back: '戻る', next: '次へ', skip: 'スキップ', finish: '完了', adjust: '設定を見る',
+    step: (at: number, of: number) => `ステップ ${at} / ${of}`,
+    hello: ['あなたの音楽を、画面に。', '歌声に合わせて、歌詞がデスクトップに現れます。自分好みにしてみましょう。'],
+    theme: ['見た目を選ぶ。', 'クリックしてデスクトップを見てください。すぐに変わります。あとからいつでも変更できます。'],
+    place: ['場所と動作。', '最後の仕上げです。あとで自由に動かせます。'],
+    done: ['準備完了。', '曲を再生してみましょう。アプリは時計の横にいます。アイコンをクリックすると設定に戻れます。'],
   },
   plugins: {
     names: { visualizer: ['ビジュアライザー', '音の動きを表示'], playing: ['再生中の曲', 'ジャケット、曲名、アーティスト'], controls: ['コントロール', '戻る、一時停止、進む、音量'] },

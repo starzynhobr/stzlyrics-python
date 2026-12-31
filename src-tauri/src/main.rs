@@ -62,21 +62,25 @@ fn backend_command(app: &AppHandle) -> Command {
     }
 }
 
-/// Runs the backend and forwards each line it prints; restarts it if it ever dies.
 static SETTINGS_OPEN: AtomicBool = AtomicBool::new(false);
 
-/// Levels come 60 times a second, so only the windows that draw them get them.
+/// The sound comes 60 times a second, so only the windows that draw them get them.
 fn forward(app: &AppHandle, message: serde_json::Value) {
-    if message["type"] != "bands" {
-        let _ = app.emit("backend", message);
-        return;
-    }
-    let _ = app.emit_to("visualizer", "bands", &message);
+    let window = match message["type"].as_str() {
+        Some("bands") => "visualizer",
+        Some("pulse") => "overlay",
+        _ => {
+            let _ = app.emit("backend", message);
+            return;
+        }
+    };
+    let _ = app.emit_to(window, "sound", &message);
     if SETTINGS_OPEN.load(Ordering::Relaxed) {
-        let _ = app.emit_to("settings", "bands", &message);
+        let _ = app.emit_to("settings", "sound", &message);
     }
 }
 
+/// Runs the backend and forwards each line it prints; restarts it if it ever dies.
 fn run_backend(app: AppHandle) {
     std::thread::spawn(move || loop {
         let started = Instant::now();
@@ -177,6 +181,12 @@ fn raise_overlay(window: tauri::WebviewWindow) {
         // SAFETY: the handle belongs to this live window and no pointers are passed.
         unsafe { SetWindowPos(handle.0 as isize, TOPMOST, 0, 0, 0, 0, NOSIZE_NOMOVE_NOACTIVATE_NOOWNERZORDER) };
     }
+}
+
+/// For the first run, when the window itself asks to be seen.
+#[tauri::command]
+fn show_settings(app: AppHandle) {
+    open_settings(&app);
 }
 
 fn open_settings(app: &AppHandle) {
@@ -293,7 +303,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Backend::default())
         .manage(Found::default())
-        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, is_covered, clip_window, update_tray, check_update, install_update, update_notice])
+        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, is_covered, clip_window, show_settings, update_tray, check_update, install_update, update_notice])
         .setup(|app| {
             build_tray(app.handle())?;
             run_backend(app.handle().clone());

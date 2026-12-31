@@ -4,11 +4,12 @@ import { DEMO_SECONDS, DEMO_TRACK, demoLines } from '../lib/demo'
 import { MODES, placeOf, sceneScale } from '../lib/modes'
 import { boxOf, PLUGINS } from '../lib/plugins'
 import { useSong } from '../lib/song'
-import { clock, type State } from '../lib/store'
+import { clock, pulse, type State } from '../lib/store'
 import { clamp } from '../lib/timing'
 import type { Place, PluginName, Settings } from '../lib/types'
 import { Plugin } from '../scenes/Plugin'
 import { Scene } from '../scenes/Scene'
+import { Desktop } from './Miniature'
 import { useSound } from './PluginsPanel'
 
 const SNAPS = [0, 50, 100]
@@ -26,12 +27,13 @@ function useDemoClock(active: boolean) {
   return demo
 }
 
-/** The wallpaper the colours were picked from, as the soft blur it was read as. */
-function Wallpaper({ pixels }: { pixels: Uint8ClampedArray }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const side = Math.sqrt(pixels.length / 4)
-  useEffect(() => canvas.current!.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels), side), 0, 0), [pixels])
-  return <canvas ref={canvas} width={side} height={side} aria-hidden className="absolute inset-0 size-full scale-105 blur-[8px]" />
+/** The song on now, or a sample while there is none to show. */
+export function useSampleSong(state: State, language: Settings['language']) {
+  const real = useSong(state)
+  const idle = !state.lines.length
+  const demoClock = useDemoClock(idle)
+  const sample = useMemo(() => ({ ...DEMO_TRACK, lines: demoLines(language), message: '' }), [language])
+  return { song: idle ? sample : real, clock: idle ? demoClock : clock, demoClock }
 }
 
 interface Box { width: number; height: number }
@@ -84,11 +86,7 @@ export function Preview({ state, settings, accent, shade, marked, focus, label, 
   const sound = useSound(settings.visualizer.lines)
   const [width, setWidth] = useState(0)
   const frame = useRef<HTMLDivElement>(null)
-  const real = useSong(state)
-  const idle = !state.lines.length
-  const demoClock = useDemoClock(idle)
-  const sample = useMemo(() => ({ ...DEMO_TRACK, lines: demoLines(settings.language), message: '' }), [settings.language])
-  const song = idle ? sample : real
+  const { song, clock: songClock, demoClock } = useSampleSong(state, settings.language)
 
   useEffect(() => {
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
@@ -105,7 +103,7 @@ export function Preview({ state, settings, accent, shade, marked, focus, label, 
   const lyrics = state.screen.name === screen.name && (
     <Movable key="lyrics" {...shared} box={{ width: mode.width * scale, height: mode.height * scale }} place={placeOf(settings)} marked={marked} active={focus === 'lyrics'} onPlace={onPlace}>
       <div className="origin-top-left" style={{ transform: `scale(${scale})`, width: mode.width }}>
-        <Scene song={song} settings={settings} accent={accent} shade={shade} clock={idle ? demoClock : clock} />
+        <Scene song={song} settings={settings} accent={accent} shade={shade} clock={songClock} pulse={pulse} />
       </div>
     </Movable>
   )
@@ -120,18 +118,7 @@ export function Preview({ state, settings, accent, shade, marked, focus, label, 
 
   return (
     <div ref={frame} aria-label={label} role="img" className="relative w-full overflow-hidden bg-[#17131f]" style={{ aspectRatio: `${screen.width} / ${screen.height}` }}>
-      <svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" aria-hidden className="absolute inset-0 size-full">
-        <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1b1830" /><stop offset="1" stopColor="#4b3550" /></linearGradient></defs>
-        <rect width="800" height="450" fill="url(#sky)" />
-        <circle cx="620" cy="170" r="66" fill={accent} opacity=".5" />
-        <path d="M0 282C120 210 210 260 320 228S560 160 800 246V450H0Z" fill="#33263f" />
-        <path d="M0 350C150 290 260 356 400 322S660 282 800 334V450H0Z" fill="#231b2e" />
-        <path d="M0 412C180 366 330 420 500 390S720 380 800 398V450H0Z" fill="#15111c" />
-      </svg>
-      {settings.accent === 'desktop' && state.wallpaper && <Wallpaper pixels={state.wallpaper} />}
-      <div aria-hidden className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-[1%] bg-night" style={{ height: screen.taskbar * zoom }}>
-        {['#f6f3ee', '#857e90', accent, '#857e90'].map((color, i) => <i key={i} style={{ width: 24 * zoom, height: 24 * zoom, background: color }} />)}
-      </div>
+      <Desktop state={state} settings={settings} accent={accent} screen={screen} zoom={zoom} />
       {width > 0 && (focus === 'lyrics' ? [...plugins, lyrics] : [lyrics, ...plugins])}
     </div>
   )
