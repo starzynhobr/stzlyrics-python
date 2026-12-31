@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Clock } from '../lib/clock'
 import { DEMO_SECONDS, DEMO_TRACK, demoLines } from '../lib/demo'
+import { fitVisualizer } from '../lib/desktop'
 import { MODES, placeOf, sceneScale } from '../lib/modes'
 import { useSong } from '../lib/song'
-import { clock, type State } from '../lib/store'
+import { clock, spectrum, type State } from '../lib/store'
 import { clamp } from '../lib/timing'
 import type { Place, Settings } from '../lib/types'
+import { Bars } from '../scenes/Bars'
 import { Scene } from '../scenes/Scene'
 
 const SNAPS = [0, 50, 100]
@@ -31,14 +33,56 @@ function Wallpaper({ pixels }: { pixels: Uint8ClampedArray }) {
   return <canvas ref={canvas} width={side} height={side} aria-hidden className="absolute inset-0 size-full scale-105 blur-[8px]" />
 }
 
-/** The user's screen in miniature, with the real scene in its real proportion and place. */
-export function Preview({ state, settings, accent, shade, marked, label, onPlace }: {
-  state: State; settings: Settings; accent: string; shade: number; marked: boolean; label: string; onPlace: (place: Place) => void
+interface Box { width: number; height: number }
+
+/** Something on the miniature screen that can be dragged; its place is in percent of the free space. */
+function Movable({ box, frame, place, snap, marked, active, onPlace, children }: {
+  box: Box; frame: Box; place: Place; snap: boolean; marked: boolean; active: boolean; onPlace: (place: Place) => void; children: ReactNode
 }) {
-  const { screen } = state
+  const drag = useRef<{ x: number; y: number; from: Place } | null>(null)
+  const room = { x: frame.width - box.width, y: frame.height - box.height }
+  const move = (event: PointerEvent) => {
+    if (!drag.current) return
+    const settle = (value: number) => {
+      const near = snap ? SNAPS.find((stop) => Math.abs(stop - value) < 3) : undefined
+      return near ?? Math.round(clamp(value, 0, 100) * 10) / 10
+    }
+    const { x, y, from } = drag.current
+    onPlace({
+      x: room.x > 1 ? settle(from.x + ((event.clientX - x) / room.x) * 100) : from.x,
+      y: room.y > 1 ? settle(from.y + ((event.clientY - y) / room.y) * 100) : from.y,
+    })
+  }
+  const outline = marked ? 'outline-2 outline-dashed outline-bone' : 'hover:outline-2 hover:outline-dashed hover:outline-bone/60'
+  return (
+    <div
+      className={`absolute ${active ? `cursor-grab touch-none active:cursor-grabbing ${outline}` : 'pointer-events-none opacity-40'}`}
+      style={{ ...box, left: (room.x * place.x) / 100, top: (room.y * place.y) / 100 }}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId)
+        drag.current = { x: event.clientX, y: event.clientY, from: place }
+      }}
+      onPointerMove={move}
+      onPointerUp={() => (drag.current = null)}
+      onPointerCancel={() => (drag.current = null)}
+    >
+      {children}
+    </div>
+  )
+}
+
+/** The user's screen in miniature, with the real scene and the visualizer in their real proportion and place. */
+export function Preview({ state, settings, accent, shade, marked, plugin, label, onPlace, onPlaceVisualizer }: {
+  state: State; settings: Settings; accent: string; shade: number; marked: boolean
+  /** The visualizer is being adjusted, not the lyrics. */
+  plugin: boolean
+  label: string; onPlace: (place: Place) => void; onPlaceVisualizer: (place: Place) => void
+}) {
+  const own = plugin && settings.visualizer.on
+  const screen = own ? state.visualizerScreen : state.screen
+  const together = settings.monitor === settings.visualizer.monitor
   const [width, setWidth] = useState(0)
   const frame = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ x: number; y: number; from: Place } | null>(null)
   const real = useSong(state)
   const idle = !state.lines.length
   const demoClock = useDemoClock(idle)
@@ -54,22 +98,22 @@ export function Preview({ state, settings, accent, shade, marked, label, onPlace
   const zoom = width / screen.width
   const mode = MODES[settings.mode]
   const scale = sceneScale(settings, screen.width, screen.height) * zoom
-  const box = { width: mode.width * scale, height: mode.height * scale }
-  const room = { x: width - box.width, y: screen.height * zoom - box.height }
-  const place = placeOf(settings)
+  const area = { width, height: screen.height * zoom }
+  const viz = useMemo(() => fitVisualizer(settings.visualizer, screen), [settings.visualizer, screen])
+  const shared = { frame: area, snap: settings.snap }
 
-  const move = (event: PointerEvent) => {
-    if (!drag.current) return
-    const settle = (value: number) => {
-      const near = settings.snap ? SNAPS.find((snap) => Math.abs(snap - value) < 3) : undefined
-      return near ?? Math.round(clamp(value, 0, 100) * 10) / 10
-    }
-    const { x, y, from } = drag.current
-    onPlace({
-      x: room.x > 1 ? settle(from.x + ((event.clientX - x) / room.x) * 100) : from.x,
-      y: room.y > 1 ? settle(from.y + ((event.clientY - y) / room.y) * 100) : from.y,
-    })
-  }
+  const lyrics = (together || !own) && (
+    <Movable key="lyrics" {...shared} box={{ width: mode.width * scale, height: mode.height * scale }} place={placeOf(settings)} marked={marked} active={!own} onPlace={onPlace}>
+      <div className="origin-top-left" style={{ transform: `scale(${scale})`, width: mode.width }}>
+        <Scene song={song} settings={settings} accent={accent} shade={shade} clock={idle ? demoClock : clock} />
+      </div>
+    </Movable>
+  )
+  const visualizer = settings.visualizer.on && (together || own) && (
+    <Movable key="visualizer" {...shared} box={{ width: viz.width * zoom, height: viz.height * zoom }} place={viz.place} marked={own} active={own} onPlace={onPlaceVisualizer}>
+      <Bars viz={viz} spectrum={spectrum} accent={accent} text={settings.text} language={settings.language} zoom={zoom} />
+    </Movable>
+  )
 
   return (
     <div ref={frame} aria-label={label} role="img" className="relative w-full overflow-hidden bg-[#17131f]" style={{ aspectRatio: `${screen.width} / ${screen.height}` }}>
@@ -85,23 +129,7 @@ export function Preview({ state, settings, accent, shade, marked, label, onPlace
       <div aria-hidden className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-[1%] bg-night" style={{ height: 48 * zoom }}>
         {['#f6f3ee', '#857e90', accent, '#857e90'].map((color, i) => <i key={i} style={{ width: 24 * zoom, height: 24 * zoom, background: color }} />)}
       </div>
-      {width > 0 && (
-        <div
-          className={`absolute cursor-grab touch-none active:cursor-grabbing ${marked ? 'outline-2 outline-dashed outline-bone' : 'hover:outline-2 hover:outline-dashed hover:outline-bone/60'}`}
-          style={{ ...box, left: (room.x * place.x) / 100, top: (room.y * place.y) / 100 }}
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId)
-            drag.current = { x: event.clientX, y: event.clientY, from: place }
-          }}
-          onPointerMove={move}
-          onPointerUp={() => (drag.current = null)}
-          onPointerCancel={() => (drag.current = null)}
-        >
-          <div className="origin-top-left" style={{ transform: `scale(${scale})`, width: mode.width }}>
-            <Scene song={song} settings={settings} accent={accent} shade={shade} clock={idle ? demoClock : clock} />
-          </div>
-        </div>
-      )}
+      {width > 0 && (own ? [lyrics, visualizer] : [visualizer, lyrics])}
     </div>
   )
 }

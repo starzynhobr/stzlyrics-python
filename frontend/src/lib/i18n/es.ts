@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const es: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'Esta letra no está sincronizada', missing: 'No hay letra para esta canción', offline: 'Sin conexión. Reintentando' },
-  tabs: { style: 'Estilo', colors: 'Colores', place: 'Posición', rhythm: 'Ritmo', app: 'App' },
+  tabs: { style: 'Estilo', colors: 'Colores', place: 'Posición', rhythm: 'Ritmo', plugins: 'Plugins', app: 'App' },
   modes: {
     minimal: ['Mínimo', 'Solo la línea actual'], detailed: ['Detallado', 'Línea, artista y canción'], context: ['Contexto', 'Dos antes y dos después'],
     karaoke: ['Karaoke', 'Se llena al cantar'], kinetic: ['Cinético', 'Cada línea, un cartel'], terminal: ['Terminal', 'Panel con reloj'],
@@ -32,6 +32,17 @@ export const es: typeof pt = {
   update: {
     version: 'Versión', to: (version) => `Actualizar a ${version}`, check: 'Buscar actualizaciones', latest: 'Ya tienes la última versión', checking: 'Buscando',
     downloading: 'Descargando', failed: 'No ha funcionado. Inténtalo de nuevo en un rato', hint: 'Te avisaremos cuando salga una nueva', restarts: 'La aplicación se cierra y se abre sola',
+  },
+  plugins: {
+    visualizer: 'Visualizador', about: 'Muestra las frecuencias de lo que suena, medidas en decibelios reales.', on: 'Mostrar en el escritorio', off: 'Apagado, no usa nada del PC', waiting: 'Buscando la salida de sonido',
+    listening: (device: string, rate: string) => `Escuchando ${device}, ${rate}`,
+    linesHint: ['Una por octava, como un ecualizador de 11 bandas', 'Un tercio de octava, el estándar de los medidores de audio', 'Un sexto de octava', 'Un doceavo de octava, una línea por nota', 'Un veinticuatroavo de octava, dos líneas por nota'],
+    curve: 'Altura de las líneas', curves: { linear: ['Lineal', 'Lo fuerte resalta, lo débil casi desaparece'], decibel: ['Decibelios', 'Muestra también los sonidos débiles, como un medidor de estudio'] },
+    details: { fast: ['Rápida', 'Reacciona al instante, con menos detalle en los graves'], balanced: ['Equilibrada', 'Buen detalle sin parecer retrasada'], precise: ['Precisa', 'Separa mejor los graves, pero tarda más en reaccionar'] },
+    lines: 'Líneas', detail: 'Lectura', place: 'Arrastra el visualizador en la vista previa para moverlo.', width: 'Ancho', height: 'Alto',
+    floor: 'Nivel más bajo', ceiling: 'Nivel más alto', fall: 'Velocidad de caída', fallHint: 'La subida siempre es inmediata', gap: 'Espacio entre líneas',
+    scale: 'Escala', scaleHint: 'Hercios abajo, decibelios al lado', readout: 'Pico en números', readoutHint: 'Frecuencia, nota y nivel del sonido más fuerte', hold: 'Mantener los picos',
+    holdHint: 'Una marca se queda un instante en el punto más alto', topHint: 'Solo para el visualizador', source: 'Lee el sonido que los programas envían a la salida. Los ecualizadores de Windows, como Equalizer APO, pueden actuar después de este punto y no verse aquí.',
   },
   tray: { settings: 'Configuración', toggle: 'Mostrar u ocultar la letra', quit: 'Salir' },
   fatal: (detail) => `No se pudo iniciar el servicio de letras${detail ? `: ${detail}` : ''}`,

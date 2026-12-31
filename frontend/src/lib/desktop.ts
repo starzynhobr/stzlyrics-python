@@ -3,45 +3,59 @@ import { availableMonitors, getCurrentWindow, primaryMonitor, type Monitor } fro
 import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi'
 import { isOnTop, MODES, placeOf, sceneScale } from './modes'
 import { clamp } from './timing'
-import type { Place, Settings } from './types'
+import type { Place, Settings, VisualizerSettings } from './types'
 
-export async function monitorOf(settings: Settings): Promise<Monitor | null> {
+export async function monitorOf(name: string | null): Promise<Monitor | null> {
   const all = await availableMonitors()
-  return all.find((monitor) => monitor.name === settings.monitor) ?? (await primaryMonitor()) ?? all[0] ?? null
+  return all.find((monitor) => monitor.name === name) ?? (await primaryMonitor()) ?? all[0] ?? null
 }
 
 /** Size of the monitor the lyrics are on, in CSS pixels. */
-export async function screenOf(settings: Settings): Promise<{ width: number; height: number } | null> {
-  const monitor = await monitorOf(settings)
+export async function screenOf(name: string | null): Promise<{ width: number; height: number } | null> {
+  const monitor = await monitorOf(name)
   return monitor && { width: monitor.size.width / monitor.scaleFactor, height: monitor.size.height / monitor.scaleFactor }
 }
 
 let applied = ''
 
+/** Size, place and stacking of this window; does nothing when they are already right. */
+async function arrange({ position, size }: Monitor, width: number, height: number, place: Place, top: boolean, through: boolean) {
+  const window = getCurrentWindow()
+  const x = Math.round(position.x + ((size.width - width) * place.x) / 100)
+  const y = Math.round(position.y + ((size.height - height) * place.y) / 100)
+  const key = [x, y, width, height, top, through].join()
+  if (key === applied) return
+  applied = key
+  // Move first: crossing to a monitor with another scale resizes the window.
+  await window.setPosition(new PhysicalPosition(x, y))
+  await window.setSize(new PhysicalSize(width, height))
+  await window.setIgnoreCursorEvents(through)
+  await window.setAlwaysOnBottom(!top)
+  await window.setAlwaysOnTop(top)
+}
+
+/** The visualizer never outgrows its monitor. */
+export const fitVisualizer = (viz: VisualizerSettings, screen: { width: number; height: number }): VisualizerSettings =>
+  viz.width <= screen.width && viz.height <= screen.height ? viz : { ...viz, width: Math.min(viz.width, screen.width), height: Math.min(viz.height, screen.height) }
+
+export async function layoutVisualizer({ visualizer, through }: Settings) {
+  const monitor = await monitorOf(visualizer.monitor)
+  if (!monitor) return
+  const { size, scaleFactor } = monitor
+  const { width, height } = fitVisualizer(visualizer, { width: size.width / scaleFactor, height: size.height / scaleFactor })
+  await arrange(monitor, Math.ceil(width * scaleFactor), Math.ceil(height * scaleFactor), visualizer.place, visualizer.top, through)
+}
+
 /** Size, place and stacking of the overlay window. Returns the scene scale in CSS pixels. */
 export async function layoutOverlay(settings: Settings): Promise<number> {
-  const window = getCurrentWindow()
-  const monitor = await monitorOf(settings)
+  const monitor = await monitorOf(settings.monitor)
   if (!monitor) return settings.size / 100
-  const { position, size, scaleFactor } = monitor
+  const { size, scaleFactor } = monitor
   const mode = MODES[settings.mode]
   const scale = sceneScale(settings, size.width / scaleFactor, size.height / scaleFactor)
   const width = Math.ceil(mode.width * scale * scaleFactor)
   const height = Math.ceil(mode.height * scale * scaleFactor)
-  const place = placeOf(settings)
-  const x = Math.round(position.x + ((size.width - width) * place.x) / 100)
-  const y = Math.round(position.y + ((size.height - height) * place.y) / 100)
-  const top = isOnTop(settings)
-  const key = [x, y, width, height, top, settings.through].join()
-  if (key !== applied) {
-    applied = key
-    // Move first: crossing to a monitor with another scale resizes the window.
-    await window.setPosition(new PhysicalPosition(x, y))
-    await window.setSize(new PhysicalSize(width, height))
-    await window.setIgnoreCursorEvents(settings.through)
-    await window.setAlwaysOnBottom(!top)
-    await window.setAlwaysOnTop(top)
-  }
+  await arrange(monitor, width, height, placeOf(settings), isOnTop(settings), settings.through)
   return scale
 }
 

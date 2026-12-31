@@ -60,6 +60,31 @@ def _by_mode(check: Callable[[Any], bool]) -> Callable[[Any], bool]:
     return lambda value: isinstance(value, dict) and all(key in MODES and check(item) for key, item in value.items())
 
 
+# The frequency visualizer. Sizes are CSS pixels, levels dBFS, places percent of the free space.
+VISUALIZER: dict[str, tuple[Any, Callable[[Any], bool]]] = {
+    "on": (False, _boolean),
+    "lines": (61, _one_of(11, 31, 61, 121, 241)),
+    "detail": ("balanced", _one_of("fast", "balanced", "precise")),
+    "width": (900, _number(240, 3840)),
+    "height": (260, _number(60, 1200)),
+    "curve": ("linear", _one_of("linear", "decibel")),
+    "floor": (-72, _number(-120, -24)),
+    "ceiling": (-18, _number(-60, 0)),
+    "fall": (60, _number(6, 120)),  # dB per second
+    "gap": (30, _number(0, 80)),  # percent of each line's space
+    "hold": (True, _boolean),
+    "scale": (True, _boolean),
+    "readout": (True, _boolean),
+    "top": (False, _boolean),
+    "monitor": (None, lambda value: value is None or (isinstance(value, str) and len(value) < 200)),
+    "place": ({"x": 50, "y": 88}, _place),
+}
+
+
+def _valid(schema: dict[str, tuple[Any, Callable[[Any], bool]]], patch: Any) -> dict[str, Any]:
+    return {key: value for key, value in patch.items() if key in schema and schema[key][1](value)} if isinstance(patch, dict) else {}
+
+
 # key: (default, check)
 SCHEMA: dict[str, tuple[Any, Callable[[Any], bool]]] = {
     "mode": ("kinetic", _one_of(*MODES)),
@@ -88,6 +113,7 @@ class Settings:
     def __init__(self, path: Path) -> None:
         self.path = path
         self.values: dict[str, Any] = {key: default for key, (default, _) in SCHEMA.items()}
+        self.values["visualizer"] = {key: default for key, (default, _) in VISUALIZER.items()}
         try:
             stored = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -103,6 +129,10 @@ class Settings:
             if key in SCHEMA and SCHEMA[key][1](value) and self.values[key] != value:
                 self.values[key] = value
                 changed = True
+        if isinstance(patch, dict) and "visualizer" in patch:
+            merged = {**self.values["visualizer"], **_valid(VISUALIZER, patch["visualizer"])}
+            changed = changed or merged != self.values["visualizer"]
+            self.values["visualizer"] = merged
         return changed
 
     def update(self, patch: Any) -> bool:

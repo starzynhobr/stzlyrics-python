@@ -10,11 +10,12 @@ import { accentOf, connect, getState, reloadLyrics, shadeOf, updateSettings, use
 import type { Settings } from './lib/types'
 import { useUpdates } from './lib/update'
 import './settings.css'
+import { PluginsPanel } from './settings/PluginsPanel'
 import { AppPanel, ColorsPanel, PlacePanel, RhythmPanel, StylePanel } from './settings/panels'
 import { Preview } from './settings/Preview'
 
 const desktop = isTauri()
-const PANELS = { style: StylePanel, colors: ColorsPanel, place: PlacePanel, rhythm: RhythmPanel, app: AppPanel }
+const PANELS = { style: StylePanel, colors: ColorsPanel, place: PlacePanel, rhythm: RhythmPanel, plugins: PluginsPanel, app: AppPanel }
 type Tab = keyof typeof PANELS
 
 /** Applies changes at once and remembers how to take them back; a dragged slider counts as one change. */
@@ -90,7 +91,7 @@ function App() {
 
       <main className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
         <section aria-label={t.preview} className="flex min-w-0 flex-1 flex-col bg-night text-bone max-lg:flex-none">
-          {open && <Preview state={state} settings={settings} accent={paper} shade={shadeOf(state)} marked={tab === 'place'} label={t.preview} onPlace={(place) => change({ places: { ...settings.places, [settings.mode]: place } })} />}
+          {open && <Preview state={state} settings={settings} accent={paper} shade={shadeOf(state)} marked={tab === 'place'} plugin={tab === 'plugins'} label={t.preview} onPlace={(place) => change({ places: { ...settings.places, [settings.mode]: place } })} onPlaceVisualizer={(place) => change({ visualizer: { ...settings.visualizer, place } })} />}
           <div className="flex flex-1 items-end gap-5 p-6">
             {cover && <img src={cover} alt="" className="size-40 flex-none object-cover max-lg:size-20" />}
             <div className="min-w-0 flex-1">

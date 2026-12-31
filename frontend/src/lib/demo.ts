@@ -1,4 +1,5 @@
 /** Stand-in for the backend: used in a plain browser, and by the preview when nothing is playing. */
+import { centreOf, DEFAULT_VISUALIZER } from './spectrum'
 import type { BackendMessage, Language, Line, Settings } from './types'
 
 const PHRASES: Record<Language, string[]> = {
@@ -23,14 +24,31 @@ export const DEMO_SECONDS = 1 + 48 * EVERY
 
 const SETTINGS: Settings = {
   mode: 'kinetic', size: 100, stage: false, night: false, accent: null, text: '#ffffff', shadow: true, places: {}, monitor: null,
-  top: {}, through: true, snap: true, wordOffset: 0, phraseOffset: 0.1, language: 'pt-BR', visible: true, onboarded: false,
+  top: {}, through: true, snap: true, wordOffset: 0, phraseOffset: 0.1, language: 'pt-BR', visible: true, onboarded: false, visualizer: DEFAULT_VISUALIZER,
+}
+
+/** Something that looks like music, for the visualizer in a plain browser. */
+function playDemoBands(lines: number, receive: (message: BackendMessage) => void) {
+  receive({ type: 'audio', device: 'Speakers', rate: 48000 })
+  setInterval(() => {
+    const t = performance.now() / 1000
+    const levels = Array.from({ length: lines }, (_, i) => {
+      const octave = Math.log2(centreOf(lines, i) / 20)
+      const beat = Math.exp(-((t * 2) % 1) * 5) * Math.exp(-((octave - 1.6) ** 2)) * 26
+      return -34 - octave * 2.6 + beat + 9 * Math.sin(octave * 2.3 + t * 1.7) + 5 * Math.sin(octave * 7.1 - t * 3.1)
+    })
+    const top = levels.indexOf(Math.max(...levels))
+    receive({ type: 'bands', levels, peak: [centreOf(lines, top), levels[top]] })
+  }, 1000 / 60)
 }
 
 export function startDemo(receive: (message: BackendMessage) => void) {
   const query = new URLSearchParams(location.search)
-  const settings = { ...SETTINGS, ...JSON.parse(query.get('settings') ?? '{}') }
+  const asked = JSON.parse(query.get('settings') ?? '{}')
+  const settings = { ...SETTINGS, ...asked, visualizer: { ...DEFAULT_VISUALIZER, ...asked.visualizer } }
   receive({ type: 'settings', settings })
   receive({ type: 'cache', count: 214 })
+  if (settings.visualizer.on) playDemoBands(settings.visualizer.lines, receive)
   if (location.hash) receive({ type: 'desktop', pixels: location.hash.slice(1) })
   if (query.has('idle')) return
   receive({ type: 'track', track: { ...DEMO_TRACK, title: query.get('title') ?? DEMO_TRACK.title } })

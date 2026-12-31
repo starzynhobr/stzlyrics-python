@@ -12,6 +12,6 @@ export default defineConfig({
     outDir: '../dist',
     emptyOutDir: true,
     target: 'chrome120',
-    rollupOptions: { input: ['index.html', 'overlay.html'].map((page) => fileURLToPath(new URL(`frontend/${page}`, import.meta.url))) },
+    rollupOptions: { input: ['index.html', 'overlay.html', 'visualizer.html'].map((page) => fileURLToPath(new URL(`frontend/${page}`, import.meta.url))) },
   },
 })

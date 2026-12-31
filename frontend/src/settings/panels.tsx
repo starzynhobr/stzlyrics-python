@@ -122,12 +122,14 @@ function useDisplays(): Display[] {
 }
 
 /** The monitors as they stand on the desk; pick the one the lyrics go to. */
-function Displays({ displays, settings, t, change }: { displays: Display[] } & Pick<PanelProps, 'settings' | 't' | 'change'>) {
+export function Displays({ value, t, onPick }: { value: string | null; onPick: (monitor: string | null) => void } & Pick<PanelProps, 't'>) {
+  const displays = useDisplays()
+  if (displays.length < 2) return null
   const left = Math.min(...displays.map((one) => one.x))
   const top = Math.min(...displays.map((one) => one.y))
   const width = Math.max(...displays.map((one) => one.x + one.width)) - left
   const height = Math.max(...displays.map((one) => one.y + one.height)) - top
-  const current = displays.find((one) => one.name === settings.monitor) ?? displays.find((one) => one.main)
+  const current = displays.find((one) => one.name === value) ?? displays.find((one) => one.main)
   return (
     <div role="group" aria-label={t.monitor}>
       <span className="mb-2 block font-semibold">{t.monitor}</span>
@@ -137,7 +139,7 @@ function Displays({ displays, settings, t, change }: { displays: Display[] } & P
           const number = one.name.match(/\d+$/)?.[0] ?? one.name
           return (
             <button key={one.name} aria-pressed={on} aria-label={`${t.monitor} ${number}${one.main ? `, ${t.mainMonitor}` : ''}`}
-              onClick={() => change({ monitor: one.main ? null : one.name })}
+              onClick={() => onPick(one.main ? null : one.name)}
               className="absolute p-[3px]"
               style={{ left: `${((one.x - left) / width) * 100}%`, top: `${((one.y - top) / height) * 100}%`, width: `${(one.width / width) * 100}%`, height: `${(one.height / height) * 100}%` }}>
               <span className={`flex size-full flex-col items-center justify-center overflow-hidden border-3 border-ink ${on ? 'bg-ink text-paper' : 'hover:bg-ink/15'}`}>
@@ -153,12 +155,11 @@ function Displays({ displays, settings, t, change }: { displays: Display[] } & P
 }
 
 export function PlacePanel({ settings, t, change }: PanelProps) {
-  const displays = useDisplays()
   const { mode } = settings
   const place = placeOf(settings)
   return (
     <>
-      {displays.length > 1 && <Displays displays={displays} settings={settings} t={t} change={change} />}
+      <Displays value={settings.monitor} t={t} onPick={(monitor) => change({ monitor })} />
       <Heading>{t.placeTitle}</Heading>
       <p className="max-w-[44ch]">{t.placeText}</p>
       <div className="grid grid-cols-3 gap-1.5 bg-ink p-1.5">

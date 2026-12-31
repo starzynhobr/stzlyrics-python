@@ -20,6 +20,7 @@ from .lrclib_client import SAME_RECORDING_SECONDS, LrclibClient
 from .lyrics_sync import parse_lrc
 from .media_session import MediaSessionService, MediaState
 from .settings import Settings
+from .visualizer import Visualizer
 from .wallpaper import sample_wallpaper
 
 logger = logging.getLogger("stzlyrics.engine")
@@ -72,6 +73,7 @@ class Engine:
         self._closing = False
         self._wallpaper_wake = threading.Event()
         self._last: dict[str, dict[str, Any]] = {}  # latest message of each kind, for windows that open later
+        self.visualizer = Visualizer(self._emit_audio)
         self._emit({"type": "track", "track": None})
         self._emit({"type": "cover", "url": None})
         self._emit({"type": "lyrics", "status": "idle", "lines": []})
@@ -80,10 +82,12 @@ class Engine:
 
     def start(self) -> None:
         self.media.start()
+        self._configure_visualizer()
         threading.Thread(target=self._watch_wallpaper, name="wallpaper", daemon=True).start()
 
     def stop(self) -> None:
         self._closing = True
+        self.visualizer.stop()
         self._wallpaper_wake.set()
         self._forget_fetch()
         self.media.stop()
@@ -102,6 +106,7 @@ class Engine:
             elif command == "set":
                 self.settings.update(message.get("patch"))
                 self._wallpaper_wake.set()
+                self._configure_visualizer()
                 self._send_settings()
             elif command == "reload":
                 if self._track:
@@ -165,6 +170,18 @@ class Engine:
 
     def on_error(self, message: str) -> None:
         logger.warning(message)
+
+    # --- visualizer ---------------------------------------------------------------
+
+    def _configure_visualizer(self) -> None:
+        wanted = self.settings.values["visualizer"]
+        self.visualizer.configure(wanted["on"], wanted["lines"], wanted["detail"])
+
+    def _emit_audio(self, message: dict[str, Any]) -> None:
+        # Not under the lock: levels come 60 times a second, and `stop` waits for that thread.
+        if message["type"] == "audio":
+            self._last["audio"] = message
+        self._send(message)
 
     # --- wallpaper --------------------------------------------------------------
 

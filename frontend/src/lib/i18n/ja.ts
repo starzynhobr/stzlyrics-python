@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const ja: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'この歌詞には時間情報がありません', missing: 'この曲の歌詞が見つかりません', offline: 'オフラインです。再接続しています' },
-  tabs: { style: 'スタイル', colors: '色', place: '位置', rhythm: 'タイミング', app: 'アプリ' },
+  tabs: { style: 'スタイル', colors: '色', place: '位置', rhythm: 'タイミング', plugins: 'プラグイン', app: 'アプリ' },
   modes: {
     minimal: ['シンプル', '今の行だけ'], detailed: ['詳細', '歌詞、アーティスト名、曲名'], context: ['前後の行', '前後2行ずつ'],
     karaoke: ['カラオケ', '歌声に合わせて色が変わります'], kinetic: ['キネティック', '1行ずつポスター風に表示'], terminal: ['ターミナル', '時計付きのパネル'],
@@ -32,6 +32,17 @@ export const ja: typeof pt = {
   update: {
     version: 'バージョン', to: (version) => `${version} に更新`, check: '更新を確認', latest: '最新バージョンです', checking: '確認しています',
     downloading: 'ダウンロード中', failed: '更新できませんでした。しばらくしてからもう一度お試しください', hint: '新しいバージョンが出るとお知らせします', restarts: 'アプリは自動的に閉じて、開き直します',
+  },
+  plugins: {
+    visualizer: 'ビジュアライザー', about: '再生中の音の周波数を、実際のデシベル値で表示します。', on: 'デスクトップに表示', off: 'オフの間は PC に負荷をかけません', waiting: '音声出力を探しています',
+    listening: (device: string, rate: string) => `${device}（${rate}）を測定中`,
+    linesHint: ['1オクターブに1本。11バンドのイコライザーと同じ', '1/3オクターブ。音響測定の標準', '1/6オクターブ', '1/12オクターブ。1音に1本', '1/24オクターブ。1音に2本'],
+    curve: 'ラインの高さ', curves: { linear: ['リニア', '強い音が際立ち、弱い音はほとんど見えません'], decibel: ['デシベル', 'スタジオの測定器のように弱い音も表示します'] },
+    details: { fast: ['高速', 'すぐに反応しますが、低音の細かさは下がります'], balanced: ['標準', '遅れを感じさせず、細かさも十分です'], precise: ['精密', '低音をよりよく分けますが、反応は遅くなります'] },
+    lines: 'ラインの数', detail: '測定', place: 'プレビューでドラッグして移動できます。', width: '幅', height: '高さ',
+    floor: '最小レベル', ceiling: '最大レベル', fall: '下がる速さ', fallHint: '上がるときは常に即時です', gap: 'ラインの間隔',
+    scale: '目盛り', scaleHint: '下にヘルツ、横にデシベル', readout: 'ピークの数値', readoutHint: '最も強い音の周波数、音名、レベル', hold: 'ピークを保持',
+    holdHint: '最高点の印が少しの間残ります', topHint: 'ビジュアライザーだけに適用されます', source: 'アプリが出力に送る音を読み取ります。Equalizer APO などの Windows のイコライザーは、この後に働くため反映されないことがあります。',
   },
   tray: { settings: '設定', toggle: '歌詞の表示切り替え', quit: '終了' },
   fatal: (detail) => `歌詞サービスを起動できませんでした${detail ? `：${detail}` : ''}`,

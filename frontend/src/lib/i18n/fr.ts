@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const fr: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'Ces paroles ne sont pas synchronisées', missing: 'Pas de paroles pour ce titre', offline: 'Hors connexion. Nouvel essai en cours' },
-  tabs: { style: 'Style', colors: 'Couleurs', place: 'Position', rhythm: 'Rythme', app: 'Appli' },
+  tabs: { style: 'Style', colors: 'Couleurs', place: 'Position', rhythm: 'Rythme', plugins: 'Plugins', app: 'Appli' },
   modes: {
     minimal: ['Minimal', 'Juste la ligne en cours'], detailed: ['Détaillé', 'Ligne, artiste et titre'], context: ['Contexte', 'Deux lignes avant et après'],
     karaoke: ['Karaoké', 'Se colore au fil du chant'], kinetic: ['Cinétique', 'Une affiche par ligne'], terminal: ['Terminal', 'Panneau avec horloge'],
@@ -32,6 +32,17 @@ export const fr: typeof pt = {
   update: {
     version: 'Version', to: (version) => `Passer à la version ${version}`, check: 'Rechercher une mise à jour', latest: 'Tu as déjà la dernière version', checking: 'Recherche en cours',
     downloading: 'Téléchargement', failed: 'Ça n’a pas marché. Réessaie un peu plus tard', hint: 'Une notification t’attendra à la prochaine sortie', restarts: 'L’appli se ferme et se rouvre toute seule',
+  },
+  plugins: {
+    visualizer: 'Visualiseur', about: 'Montre les fréquences de ce qui joue, mesurées en vrais décibels.', on: 'Afficher sur le bureau', off: 'Éteint, n’utilise rien sur le PC', waiting: 'Recherche de la sortie audio',
+    listening: (device: string, rate: string) => `Écoute de ${device}, ${rate}`,
+    linesHint: ['Une par octave, comme un égaliseur à 11 bandes', 'Un tiers d’octave, la norme des analyseurs audio', 'Un sixième d’octave', 'Un douzième d’octave, une ligne par note', 'Un vingt-quatrième d’octave, deux lignes par note'],
+    curve: 'Hauteur des lignes', curves: { linear: ['Linéaire', 'Les sons forts ressortent, les faibles disparaissent presque'], decibel: ['Décibels', 'Montre aussi les sons faibles, comme un appareil de studio'] },
+    details: { fast: ['Rapide', 'Réagit aussitôt, avec moins de détail dans les graves'], balanced: ['Équilibrée', 'Bon détail sans paraître en retard'], precise: ['Précise', 'Sépare mieux les graves, mais réagit plus lentement'] },
+    lines: 'Lignes', detail: 'Lecture', place: 'Faites glisser le visualiseur dans l’aperçu pour le déplacer.', width: 'Largeur', height: 'Hauteur',
+    floor: 'Niveau le plus bas', ceiling: 'Niveau le plus haut', fall: 'Vitesse de descente', fallHint: 'La montée est toujours immédiate', gap: 'Espace entre les lignes',
+    scale: 'Échelle', scaleHint: 'Hertz en bas, décibels sur le côté', readout: 'Pic en chiffres', readoutHint: 'Fréquence, note et niveau du son le plus fort', hold: 'Maintenir les pics',
+    holdHint: 'Une marque reste un instant au point le plus haut', topHint: 'Seulement pour le visualiseur', source: 'Lit le son que les programmes envoient à la sortie. Les égaliseurs Windows comme Equalizer APO peuvent agir après ce point et ne pas apparaître ici.',
   },
   tray: { settings: 'Paramètres', toggle: 'Afficher ou masquer les paroles', quit: 'Quitter' },
   fatal: (detail) => `Impossible de démarrer le service de paroles${detail ? ` : ${detail}` : ''}`,

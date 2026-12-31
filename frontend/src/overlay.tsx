@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -26,6 +27,20 @@ function Overlay() {
     const { tray, reload } = strings(language)
     void invoke('update_tray', { ...tray, reload })
   }, [language])
+
+  const visualizer = settings?.visualizer.on
+  useEffect(() => {
+    if (!desktop || visualizer === undefined) return
+    void WebviewWindow.getByLabel('visualizer').then((open) => {
+      if (!visualizer) return open?.destroy()
+      if (open) return
+      // Shows itself once it knows its size and place.
+      new WebviewWindow('visualizer', {
+        url: 'visualizer.html', title: 'STZLyrics', visible: false, transparent: true, decorations: false, shadow: false, resizable: false,
+        maximizable: false, minimizable: false, skipTaskbar: true, focusable: false, focus: false,
+      })
+    })
+  }, [visualizer])
 
   const visible = Boolean(settings?.visible && (track || fatal))
 

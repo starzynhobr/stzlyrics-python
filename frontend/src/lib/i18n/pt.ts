@@ -2,7 +2,7 @@ import type { LyricsStatus } from '../types'
 
 export const pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'Esta letra não tem tempo marcado', missing: 'Sem letra para esta faixa', offline: 'Sem conexão. Tentando de novo' } satisfies Record<LyricsStatus, string>,
-  tabs: { style: 'Estilo', colors: 'Cores', place: 'Lugar', rhythm: 'Ritmo', app: 'App' },
+  tabs: { style: 'Estilo', colors: 'Cores', place: 'Lugar', rhythm: 'Ritmo', plugins: 'Plugins', app: 'App' },
   modes: {
     minimal: ['Mínimo', 'Só a frase atual'], detailed: ['Detalhado', 'Frase, artista e faixa'], context: ['Contexto', 'Duas antes, duas depois'],
     karaoke: ['Karaokê', 'Preenche com a voz'], kinetic: ['Cinético', 'Cada frase, um pôster'], terminal: ['Terminal', 'Painel com relógio'],
@@ -32,6 +32,17 @@ export const pt = {
   update: {
     version: 'Versão', to: (version: string) => `Atualizar para ${version}`, check: 'Procurar atualização', latest: 'Você já tem a versão mais recente', checking: 'Procurando',
     downloading: 'Baixando', failed: 'Não deu certo. Tente de novo daqui a pouco', hint: 'O app avisa quando sair uma nova', restarts: 'O app fecha e abre sozinho',
+  },
+  plugins: {
+    visualizer: 'Visualizador', about: 'Mostra as frequências do que está tocando, medidas em decibéis de verdade.', on: 'Mostrar na área de trabalho', off: 'Desligado, não usa nada do PC', waiting: 'Procurando a saída de som',
+    listening: (device: string, rate: string) => `Ouvindo ${device}, ${rate}`,
+    linesHint: ['Uma por oitava, como num equalizador de 11 faixas', 'Um terço de oitava, o padrão dos medidores de áudio', 'Um sexto de oitava', 'Um doze avos de oitava, uma linha por nota', 'Um vinte e quatro avos de oitava, duas linhas por nota'],
+    curve: 'Altura das linhas', curves: { linear: ['Linear', 'O que é forte salta, o que é fraco quase some'], decibel: ['Decibéis', 'Mostra também os sons fracos, como num medidor de estúdio'] },
+    details: { fast: ['Rápida', 'Reage na hora, com menos definição nos graves'], balanced: ['Equilibrada', 'Boa definição sem parecer atrasada'], precise: ['Precisa', 'Separa melhor os graves, mas demora mais para reagir'] },
+    lines: 'Linhas', detail: 'Leitura', place: 'Arraste o visualizador na prévia para mudar de lugar.', width: 'Largura', height: 'Altura',
+    floor: 'Nível mais baixo', ceiling: 'Nível mais alto', fall: 'Velocidade da queda', fallHint: 'A subida é sempre imediata', gap: 'Espaço entre as linhas',
+    scale: 'Escala', scaleHint: 'Hertz embaixo, decibéis ao lado', readout: 'Pico em números', readoutHint: 'Frequência, nota e nível do som mais forte', hold: 'Segurar os picos',
+    holdHint: 'Uma marca fica um instante no ponto mais alto', topHint: 'Vale só para o visualizador', source: 'Lê o som que os programas mandam para a saída. Equalizadores do Windows, como o Equalizer APO, podem agir depois desse ponto e não aparecer aqui.',
   },
   tray: { settings: 'Configurações', toggle: 'Mostrar ou esconder a letra', quit: 'Sair' },
   fatal: (detail?: string) => `O serviço de letras não abriu${detail ? `: ${detail}` : ''}`,

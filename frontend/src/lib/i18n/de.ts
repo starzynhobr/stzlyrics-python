@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const de: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'Dieser Songtext hat keine Zeitangaben', missing: 'Kein Songtext für diesen Titel', offline: 'Offline. Neuer Versuch läuft' },
-  tabs: { style: 'Stil', colors: 'Farben', place: 'Position', rhythm: 'Timing', app: 'App' },
+  tabs: { style: 'Stil', colors: 'Farben', place: 'Position', rhythm: 'Timing', plugins: 'Plugins', app: 'App' },
   modes: {
     minimal: ['Minimal', 'Nur die aktuelle Zeile'], detailed: ['Details', 'Zeile, Interpret und Titel'], context: ['Kontext', 'Zwei Zeilen davor und danach'],
     karaoke: ['Karaoke', 'Färbt sich zum Gesang'], kinetic: ['Kinetisch', 'Jede Zeile ein Poster'], terminal: ['Terminal', 'Anzeige mit Uhr'],
@@ -32,6 +32,17 @@ export const de: typeof pt = {
   update: {
     version: 'Version', to: (version) => `Auf ${version} aktualisieren`, check: 'Nach Updates suchen', latest: 'Du hast schon die neueste Version', checking: 'Suche läuft',
     downloading: 'Wird geladen', failed: 'Das hat nicht geklappt. Versuch es später noch mal', hint: 'Du bekommst Bescheid, wenn es eine neue gibt', restarts: 'Die App schließt und öffnet sich von selbst',
+  },
+  plugins: {
+    visualizer: 'Visualizer', about: 'Zeigt die Frequenzen der laufenden Wiedergabe, gemessen in echten Dezibel.', on: 'Auf dem Desktop anzeigen', off: 'Aus, belastet den PC nicht', waiting: 'Audioausgabe wird gesucht',
+    listening: (device: string, rate: string) => `Hört ${device}, ${rate}`,
+    linesHint: ['Eine pro Oktave, wie ein Equalizer mit 11 Bändern', 'Eine Drittel-Oktave, der Standard für Audiomessgeräte', 'Eine Sechstel-Oktave', 'Eine Zwölftel-Oktave, eine Linie pro Note', 'Eine Vierundzwanzigstel-Oktave, zwei Linien pro Note'],
+    curve: 'Linienhöhe', curves: { linear: ['Linear', 'Laute Töne stechen hervor, leise verschwinden fast'], decibel: ['Dezibel', 'Zeigt auch leise Töne, wie ein Studiomessgerät'] },
+    details: { fast: ['Schnell', 'Reagiert sofort, mit weniger Details im Bass'], balanced: ['Ausgewogen', 'Gute Details, ohne verzögert zu wirken'], precise: ['Präzise', 'Trennt den Bass besser, reagiert aber langsamer'] },
+    lines: 'Linien', detail: 'Messung', place: 'Zieh den Visualizer in der Vorschau an eine andere Stelle.', width: 'Breite', height: 'Höhe',
+    floor: 'Niedrigster Pegel', ceiling: 'Höchster Pegel', fall: 'Fallgeschwindigkeit', fallHint: 'Der Anstieg ist immer sofort sichtbar', gap: 'Abstand der Linien',
+    scale: 'Skala', scaleHint: 'Hertz unten, Dezibel an der Seite', readout: 'Spitze in Zahlen', readoutHint: 'Frequenz, Note und Pegel des stärksten Tons', hold: 'Spitzen halten',
+    holdHint: 'Eine Markierung bleibt kurz am höchsten Punkt', topHint: 'Nur für den Visualizer', source: 'Liest den Ton, den Programme an die Ausgabe senden. Windows-Equalizer wie Equalizer APO können erst danach wirken und hier fehlen.',
   },
   tray: { settings: 'Einstellungen', toggle: 'Songtext ein- oder ausblenden', quit: 'Beenden' },
   fatal: (detail) => `Der Songtextdienst konnte nicht gestartet werden${detail ? `: ${detail}` : ''}`,

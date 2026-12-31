@@ -6,7 +6,10 @@ use std::{
     os::windows::process::CommandExt,
     path::PathBuf,
     process::{Child, ChildStdin, Command, Stdio},
-    sync::Mutex,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     time::{Duration, Instant},
 };
 use tauri::{
@@ -60,6 +63,20 @@ fn backend_command(app: &AppHandle) -> Command {
 }
 
 /// Runs the backend and forwards each line it prints; restarts it if it ever dies.
+static SETTINGS_OPEN: AtomicBool = AtomicBool::new(false);
+
+/// Levels come 60 times a second, so only the windows that draw them get them.
+fn forward(app: &AppHandle, message: serde_json::Value) {
+    if message["type"] != "bands" {
+        let _ = app.emit("backend", message);
+        return;
+    }
+    let _ = app.emit_to("visualizer", "bands", &message);
+    if SETTINGS_OPEN.load(Ordering::Relaxed) {
+        let _ = app.emit_to("settings", "bands", &message);
+    }
+}
+
 fn run_backend(app: AppHandle) {
     std::thread::spawn(move || loop {
         let started = Instant::now();
@@ -78,7 +95,7 @@ fn run_backend(app: AppHandle) {
                 backend.send(&serde_json::json!({ "cmd": "hello" }));
                 for line in BufReader::new(output).lines().map_while(Result::ok) {
                     if let Ok(message) = serde_json::from_str::<serde_json::Value>(&line) {
-                        let _ = app.emit("backend", message);
+                        forward(&app, message);
                     }
                 }
                 if backend.stdin.lock().unwrap().is_none() {
@@ -121,6 +138,7 @@ fn open_settings(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        SETTINGS_OPEN.store(true, Ordering::Relaxed);
         let _ = app.emit("settings-open", true);
     }
 }
@@ -241,6 +259,7 @@ fn main() {
                 api.prevent_close();
                 if window.label() == "settings" {
                     let _ = window.hide();
+                    SETTINGS_OPEN.store(false, Ordering::Relaxed);
                     let _ = window.emit("settings-open", false);
                 }
             }

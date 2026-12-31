@@ -2,7 +2,7 @@ import type { pt } from './pt'
 
 export const en: typeof pt = {
   status: { idle: '', loading: '', synced: '', unsynced: 'These lyrics have no timing', missing: 'No lyrics for this track', offline: 'Offline. Trying again' },
-  tabs: { style: 'Style', colors: 'Colors', place: 'Place', rhythm: 'Timing', app: 'App' },
+  tabs: { style: 'Style', colors: 'Colors', place: 'Place', rhythm: 'Timing', plugins: 'Plugins', app: 'App' },
   modes: {
     minimal: ['Minimal', 'Just the current line'], detailed: ['Detailed', 'Line, artist and track'], context: ['Context', 'Two before, two after'],
     karaoke: ['Karaoke', 'Fills with the voice'], kinetic: ['Kinetic', 'Every line a poster'], terminal: ['Terminal', 'Panel with a clock'],
@@ -32,6 +32,17 @@ export const en: typeof pt = {
   update: {
     version: 'Version', to: (version) => `Update to ${version}`, check: 'Check for updates', latest: 'You have the latest version', checking: 'Checking',
     downloading: 'Downloading', failed: 'That did not work. Try again in a while', hint: 'You will be told when a new one is out', restarts: 'The app closes and opens by itself',
+  },
+  plugins: {
+    visualizer: 'Visualizer', about: 'Shows the frequencies of whatever is playing, measured in real decibels.', on: 'Show on the desktop', off: 'Off, uses nothing on your PC', waiting: 'Looking for the sound output',
+    listening: (device: string, rate: string) => `Listening to ${device}, ${rate}`,
+    linesHint: ['One per octave, like an 11-band equalizer', 'One third of an octave, the standard of audio meters', 'One sixth of an octave', 'One twelfth of an octave, a line for each note', 'One twenty-fourth of an octave, two lines for each note'],
+    curve: 'Line height', curves: { linear: ['Linear', 'Strong sounds stand out, weak ones almost vanish'], decibel: ['Decibels', 'Also shows weak sounds, like a studio meter'] },
+    details: { fast: ['Fast', 'Reacts at once, with less detail in the lows'], balanced: ['Balanced', 'Good detail without feeling late'], precise: ['Precise', 'Separates the lows better, but takes longer to react'] },
+    lines: 'Lines', detail: 'Reading', place: 'Drag the visualizer in the preview to move it.', width: 'Width', height: 'Height',
+    floor: 'Lowest level', ceiling: 'Highest level', fall: 'Fall speed', fallHint: 'The rise is always immediate', gap: 'Space between lines',
+    scale: 'Scale', scaleHint: 'Hertz below, decibels on the side', readout: 'Peak in numbers', readoutHint: 'Frequency, note and level of the strongest sound', hold: 'Hold peaks',
+    holdHint: 'A mark stays at the highest point for a moment', topHint: 'Only for the visualizer', source: 'Reads the sound that programs send to the output. Windows equalizers such as Equalizer APO may act after this point and not show here.',
   },
   tray: { settings: 'Settings', toggle: 'Show or hide lyrics', quit: 'Quit' },
   fatal: (detail) => `The lyrics service did not open${detail ? `: ${detail}` : ''}`,

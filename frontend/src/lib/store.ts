@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
 import { useSyncExternalStore } from 'react'
 import { accentFromCover, accentFromPixels, SteadyAccent } from './accent'
 import { lightBehind, readableAccent, shadeOver, type Screen } from './backdrop'
@@ -7,6 +8,7 @@ import { Clock } from './clock'
 import { startDemo } from './demo'
 import { screenOf } from './desktop'
 import { APP_NAME } from './i18n'
+import { Spectrum } from './spectrum'
 import type { BackendMessage, Line, LyricsStatus, Settings, Track } from './types'
 
 export const BRAND = '#e79bf5'
@@ -25,6 +27,10 @@ export interface State {
   /** Small square RGBA picture of the wallpaper, while the highlight follows it. */
   wallpaper: Uint8ClampedArray | null
   screen: Screen
+  /** The monitor the visualizer is on. */
+  visualizerScreen: Screen
+  /** The output the visualizer listens to; null while it cannot. */
+  audio: { device: string; rate: number } | null
   status: LyricsStatus
   lines: Line[]
   cacheCount: number
@@ -32,10 +38,11 @@ export interface State {
 }
 
 export const clock = new Clock()
+export const spectrum = new Spectrum()
 
 let state: State = {
   settings: null, track: null, cover: null, coverAccent: BRAND, desktopAccent: NEUTRAL, desktopShade: 1, wallpaper: null,
-  screen: { width: 1920, height: 1080 }, status: 'idle', lines: [], cacheCount: 0, fatal: null,
+  screen: { width: 1920, height: 1080 }, visualizerScreen: { width: 1920, height: 1080 }, audio: null, status: 'idle', lines: [], cacheCount: 0, fatal: null,
 }
 const listeners = new Set<() => void>()
 let unconfirmed = 0
@@ -46,13 +53,19 @@ function patch(change: Partial<State>) {
   const { settings } = state
   state = { ...state, ...change }
   if (change.settings && change.settings.monitor !== settings?.monitor) void findScreen(change.settings)
+  if (change.settings && (!settings || change.settings.visualizer.monitor !== settings.visualizer.monitor)) void findVisualizerScreen(change.settings)
   if (change.wallpaper || change.settings || change.screen) state = { ...state, ...matchWallpaper(!change.wallpaper) }
   listeners.forEach((listener) => listener())
 }
 
 async function findScreen(settings: Settings) {
-  const screen = isTauri() ? await screenOf(settings) : null
+  const screen = isTauri() ? await screenOf(settings.monitor) : null
   if (screen) patch({ screen })
+}
+
+async function findVisualizerScreen({ visualizer }: Settings) {
+  const visualizerScreen = isTauri() ? await screenOf(visualizer.monitor) : null
+  if (visualizerScreen) patch({ visualizerScreen })
 }
 
 /** Highlight and shadow for the wallpaper behind the lyrics. Changes by the user apply at once, moving wallpapers steadily. */
@@ -93,6 +106,13 @@ function receive(message: BackendMessage) {
     case 'clock':
       clock.report(message)
       break
+    case 'bands':
+      spectrum.report(message.levels, message.peak)
+      break
+    case 'audio':
+      if (message.device === null) spectrum.silence()
+      patch({ audio: message.device === null ? null : { device: message.device, rate: message.rate } })
+      break
     case 'cache':
       patch({ cacheCount: message.count })
       break
@@ -107,6 +127,8 @@ export async function connect() {
   document.title = APP_NAME
   if (!isTauri()) return startDemo(receive)
   await listen<BackendMessage>('backend', (event) => receive(event.payload))
+  // Sent only to the windows that draw them.
+  await getCurrentWebviewWindow().listen<BackendMessage>('bands', (event) => receive(event.payload))
   send({ cmd: 'hello' })
 }
 
