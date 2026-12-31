@@ -225,6 +225,7 @@ function ControlsFields(props: PluginProps<Settings['controls']>) {
       <div>
         <Toggle label={p.seek} on={controls.seek} onChange={(seek) => set({ seek })} />
         <Toggle label={p.volume} hint={p.volumeHint} on={controls.volume} onChange={(volume) => set({ volume })} />
+        {controls.volume && <Toggle label={p.tower} hint={p.towerHint} on={controls.tower} onChange={(tower) => set({ tower })} />}
       </div>
     </>
   )
@@ -246,7 +247,7 @@ function Glimpse({ name, state, settings, sound }: { name: PluginName; state: St
   const box = PLAYING[style]
   return <Shrunk box={box} width={Math.min(330, (box.width / box.height) * 104)}><Playing {...shared} track={state.track ?? DEMO_TRACK} cover={state.track ? state.cover : null} playing={{ ...settings.playing, style }} /></Shrunk>
 }
-const NO_LABELS = { previous: '', rewind: '', play: '', pause: '', forward: '', next: '', quieter: '', louder: '' }
+const NO_LABELS = { previous: '', rewind: '', play: '', pause: '', forward: '', next: '', quieter: '', louder: '', mute: '', volume: '' }
 
 /** The list of plugins, or the settings of the one that is open. */
 export function PluginsPanel({ plugin, onPlugin, ...props }: PanelProps & { plugin: PluginName | null; onPlugin: (name: PluginName | null) => void }) {

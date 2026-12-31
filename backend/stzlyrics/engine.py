@@ -103,7 +103,10 @@ class Engine:
             return
         if command == "volume":
             try:
-                level, muted = change_volume(float(message.get("change") or 0.0))
+                wanted = message.get("level")
+                level, muted = change_volume(
+                    float(message.get("change") or 0.0), None if wanted is None else float(wanted), bool(message.get("mute"))
+                )
             except OSError as error:
                 logger.info("Could not change the volume: %s", error)
                 return

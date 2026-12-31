@@ -146,7 +146,8 @@ export function updateSettings(change: Partial<Settings>) {
 }
 
 export const mediaControl = (action: string, seconds = 0) => send({ cmd: 'media', action, seconds })
-export const changeVolume = (change: number) => send({ cmd: 'volume', change })
+/** By `change`, to `level`, or in and out of silence; with nothing asked, the answer is where it stands. */
+export const changeVolume = (wanted: { change?: number; level?: number; mute?: boolean }) => send({ cmd: 'volume', ...wanted })
 export const reloadLyrics = () => send({ cmd: 'reload' })
 export const clearCache = () => send({ cmd: 'clear_cache' })
 /** The highlight colour in use, whatever it follows. */

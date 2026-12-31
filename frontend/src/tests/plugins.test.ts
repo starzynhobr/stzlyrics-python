@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { demoLevels } from '../lib/demo'
 import { fitText } from '../lib/fit'
-import { boxOf, DEFAULT_CONTROLS, DEFAULT_PLAYING, DEFAULT_VISUALIZER, movedTo, SOME_SCREEN } from '../lib/plugins'
+import { boxOf, DEFAULT_CONTROLS, DEFAULT_PLAYING, DEFAULT_VISUALIZER, movedTo, roomAround, SOME_SCREEN } from '../lib/plugins'
 import { blend, Show } from '../lib/show'
 import type { Settings } from '../lib/types'
 
@@ -56,6 +56,12 @@ describe('places', () => {
     const inside = { ...settings, controls: { ...DEFAULT_CONTROLS, taskbar: true, barX: 30 } }
     expect(boxOf('controls', inside, { ...SOME_SCREEN, taskbar: 40 })).toEqual({ width: 260, height: 40, place: { x: 30, y: 100 }, top: true })
     expect(movedTo(inside.controls, { x: 12, y: 80 })).toEqual({ barX: 12 })
+  })
+  it('opens the volume tower where the screen has room', () => {
+    const at = (y: number, tower = true) => roomAround('controls', { ...settings, controls: { ...DEFAULT_CONTROLS, tower, place: { x: 50, y } } }, SOME_SCREEN)
+    expect(at(100)).toEqual({ above: 243, below: 0 })
+    expect(at(0)).toEqual({ above: 0, below: 243 })
+    expect(at(100, false)).toEqual({ above: 0, below: 0 })
   })
   it('never outgrows the monitor', () => {
     const large = { ...settings, playing: { ...DEFAULT_PLAYING, size: 250 }, visualizer: { ...DEFAULT_VISUALIZER, width: 3840 } }

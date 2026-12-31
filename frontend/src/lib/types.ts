@@ -37,6 +37,8 @@ export interface ControlsSettings extends Spot {
   size: number
   seek: boolean
   volume: boolean
+  /** One button that raises a slider, instead of two. */
+  tower: boolean
 }
 
 export interface VisualizerSettings extends Spot {

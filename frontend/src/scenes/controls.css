@@ -19,3 +19,26 @@
 .ct-level { position: absolute; left: 12%; right: 12%; bottom: 0; height: 3px; overflow: hidden; background: rgb(0 0 0 / 0.5); opacity: 0; transition: opacity 0.25s; pointer-events: none; }
 .ct-heard { opacity: 1; }
 .ct-level i { position: absolute; inset: 0; background: var(--accent); transform-origin: 0 0; transition: transform 0.15s; }
+
+.ct-speaker { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; }
+.ct-tower {
+  position: absolute; right: 0; bottom: 100%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: calc(var(--tall) * 0.1);
+  width: max(100%, calc(var(--tall) * 0.94)); height: calc(var(--tall) * var(--tower) - var(--tall) * 0.12); margin-bottom: calc(var(--tall) * 0.06); padding: calc(var(--tall) * 0.16) calc(var(--tall) * 0.17) calc(var(--tall) * 0.2);
+  background: rgb(14 12 18 / 0.92); color: #f6f3ee; cursor: ns-resize; touch-action: none; visibility: hidden; opacity: 0;
+  transform: translateY(14%) scaleY(0.6); transform-origin: 50% 100%; transition: transform 0.26s cubic-bezier(0.3, 0, 0.6, 1), opacity 0.2s, visibility 0s 0.26s;
+}
+.ct-down .ct-tower { bottom: auto; top: 100%; margin: calc(var(--tall) * 0.06) 0 0; transform: translateY(-14%) scaleY(0.6); transform-origin: 50% 0; }
+.ct-open .ct-tower { visibility: visible; opacity: 1; transform: none; transition: transform 0.42s cubic-bezier(0.2, 1.5, 0.4, 1), opacity 0.12s, visibility 0s; }
+.ct-tower:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+/* The gap between button and tower still counts as hovering. */
+.ct-tower::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: calc(var(--tall) * 0.08); }
+.ct-down .ct-tower::after { top: auto; bottom: 100%; }
+.ct-pill .ct-tower { border-radius: calc(var(--tall) * 0.47); padding-top: calc(var(--tall) * 0.24); padding-bottom: calc(var(--tall) * 0.32); }
+.ct-tower output { font: 600 calc(var(--tall) * 0.3)/1 Bahnschrift, 'Barlow Condensed', 'Segoe UI', sans-serif; font-variant-numeric: tabular-nums; }
+.ct-bars { flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; }
+.ct-bars i { position: relative; flex: 1; border: solid transparent; border-width: calc(var(--tall) * 0.022) 0; background: rgb(255 255 255 / 0.15) padding-box; transform: scaleX(0.2); transition: transform 0.3s; }
+.ct-bars i::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--second) calc(var(--n) * 7.7%), var(--accent)); opacity: var(--lit); transition: opacity 0.12s; }
+.ct-open .ct-bars i { transform: none; transition: transform 0.4s cubic-bezier(0.2, 1.7, 0.4, 1) calc(var(--n) * 16ms); }
+.ct-down.ct-open .ct-bars i { transition-delay: calc((13 - var(--n)) * 16ms); }
+.ct-pill .ct-bars i, .ct-pill .ct-bars i::after { border-radius: 99px; }
+.ct-muted i::after { background: rgb(255 255 255 / 0.4); }

@@ -124,6 +124,7 @@ PLUGINS: dict[str, Schema] = {
         "size": (100, _number(40, 250)),
         "seek": (True, _boolean),
         "volume": (True, _boolean),
+        "tower": (True, _boolean),
     },
 }
 

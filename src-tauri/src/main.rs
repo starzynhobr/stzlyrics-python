@@ -121,8 +121,27 @@ fn backend_send(message: serde_json::Value, backend: State<Backend>) {
 extern "system" {
     fn SetWindowPos(window: isize, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
     fn GetForegroundWindow() -> isize;
+    fn SetWindowRgn(window: isize, region: isize, redraw: i32) -> i32;
     fn GetWindowRect(window: isize, rect: *mut [i32; 4]) -> i32;
     fn GetClassNameW(window: isize, name: *mut u16, size: i32) -> i32;
+}
+
+#[link(name = "gdi32")]
+extern "system" {
+    fn CreateRectRgn(left: i32, top: i32, right: i32, bottom: i32) -> isize;
+}
+
+/// Leaves only the rows from `top` to `bottom` of the window there; clicks elsewhere reach what is behind.
+/// Changing this, unlike the size, never makes the content jump. Without a range the window is whole.
+#[tauri::command]
+fn clip_window(window: tauri::WebviewWindow, range: Option<(i32, i32)>) {
+    if let Ok(handle) = window.hwnd() {
+        // SAFETY: the handle belongs to this live window, and Windows takes ownership of the region.
+        unsafe {
+            let region = range.map_or(0, |(top, bottom)| CreateRectRgn(0, top, i32::from(i16::MAX), bottom));
+            SetWindowRgn(handle.0 as isize, region, 1);
+        }
+    }
 }
 
 /// Whether a game or a video fills the monitor this window is on, which hides the taskbar too.
@@ -274,7 +293,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Backend::default())
         .manage(Found::default())
-        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, is_covered, update_tray, check_update, install_update, update_notice])
+        .invoke_handler(tauri::generate_handler![backend_send, raise_overlay, is_covered, clip_window, update_tray, check_update, install_update, update_notice])
         .setup(|app| {
             build_tray(app.handle())?;
             run_backend(app.handle().clone());

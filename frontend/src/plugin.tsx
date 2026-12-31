@@ -3,9 +3,9 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { layoutPlugin, placeFromWindow, raiseOverlay } from './lib/desktop'
+import { layoutPlugin, openRoom, placeFromWindow, raiseOverlay } from './lib/desktop'
 import { fontsReady } from './lib/measure'
-import { movedTo, PLUGINS } from './lib/plugins'
+import { movedTo, PLUGINS, roomAround } from './lib/plugins'
 import { changeVolume, clock, connect, getState, mediaControl, updateSettings, useStore } from './lib/store'
 import type { PluginName } from './lib/types'
 import './overlay.css'
@@ -14,7 +14,7 @@ import { Plugin } from './scenes/Plugin'
 const desktop = isTauri()
 const asked = new URLSearchParams(location.search).get('name') as PluginName
 const name = PLUGINS.includes(asked) ? asked : 'visualizer'
-const ACTIONS = { media: mediaControl, volume: changeVolume }
+const ACTIONS = { media: mediaControl, volume: changeVolume, open: (open: boolean) => void (desktop && openRoom(open)) }
 
 function PluginWindow() {
   const state = useStore()
@@ -29,6 +29,7 @@ function PluginWindow() {
   useEffect(() => {
     if (!desktop || !settings) return
     void layoutPlugin(name, settings, through).then(async () => {
+      if (name === 'controls') await openRoom(false)
       if (ready) return
       await getCurrentWindow().show()
       setReady(true)
@@ -61,7 +62,7 @@ function PluginWindow() {
       clearTimeout(timer)
       timer = window.setTimeout(async () => {
         dragging.current = false
-        const { place, monitor } = await placeFromWindow()
+        const { place, monitor } = await placeFromWindow(roomAround(name, getState().settings!, getState().pluginScreens[name]))
         const now = getState().settings![name]
         updateSettings({ [name]: { ...now, ...movedTo(now, place), monitor } })
       }, 350)
@@ -75,9 +76,10 @@ function PluginWindow() {
     dragging.current = true
     void getCurrentWindow().startDragging()
   }
+  const { above, below } = roomAround(name, settings, state.pluginScreens[name])
   return (
-    <div id="frame" className={settings.through ? '' : 'movable'} style={{ width: 'fit-content' }} onPointerDown={grab}>
-      <Plugin name={name} state={state} settings={settings} screen={state.pluginScreens[name]} clock={clock} actions={ACTIONS} />
+    <div id="frame" className={settings.through ? '' : 'movable'} style={{ width: 'fit-content', position: 'absolute', top: above }} onPointerDown={grab}>
+      <Plugin name={name} state={state} settings={settings} screen={state.pluginScreens[name]} clock={clock} actions={ACTIONS} down={below > 0} />
     </div>
   )
 }

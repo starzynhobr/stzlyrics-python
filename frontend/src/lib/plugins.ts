@@ -12,7 +12,7 @@ export const DEFAULT_VISUALIZER: VisualizerSettings = {
 export const DEFAULT_PLAYING: PlayingSettings = {
   ...SPOT, barWidth: 300, barX: 22, place: { x: 4, y: 88 }, style: 'frame', size: 100, cover: true, title: true, artist: true, progress: true,
 }
-export const DEFAULT_CONTROLS: ControlsSettings = { ...SPOT, barWidth: 260, barX: 78, place: { x: 50, y: 70 }, style: 'plain', size: 100, seek: true, volume: true }
+export const DEFAULT_CONTROLS: ControlsSettings = { ...SPOT, barWidth: 260, barX: 78, place: { x: 50, y: 70 }, style: 'plain', size: 100, seek: true, volume: true, tower: true }
 
 /** Sizes at 100%, in CSS pixels. */
 export const PLAYING: Record<PlayingStyle, { width: number; height: number }> = {
@@ -24,7 +24,7 @@ export const PLAYING: Record<PlayingStyle, { width: number; height: number }> = 
   strip: { width: 380, height: 64 },
 }
 
-export const boxOfControls = ({ seek, volume }: ControlsSettings) => ({ width: 64 * (3 + (seek ? 2 : 0) + (volume ? 2 : 0)), height: 64 })
+export const boxOfControls = ({ seek, volume, tower }: ControlsSettings) => ({ width: 64 * (3 + (seek ? 2 : 0) + (volume ? (tower ? 1 : 2) : 0)), height: 64 })
 
 /** A monitor in CSS pixels, with the height its taskbar takes. */
 export interface PluginScreen {
@@ -53,6 +53,18 @@ export function boxOf(name: PluginName, settings: Settings, screen: PluginScreen
   const { width, height } = name === 'playing' ? PLAYING[settings.playing.style] : boxOfControls(settings.controls)
   const scale = Math.min(settings[name].size / 100, screen.width / width, screen.height / height)
   return { width: width * scale, height: height * scale, place: plugin.place, top: plugin.top }
+}
+
+/** Height of the volume tower, in heights of the buttons. */
+export const TOWER = 3.8
+
+/** Room the window keeps beyond the plugin, in CSS pixels: the tower opens upwards unless the screen ends there. */
+export function roomAround(name: PluginName, settings: Settings, screen: PluginScreen): { above: number; below: number } {
+  if (name !== 'controls' || !settings.controls.volume || !settings.controls.tower) return { above: 0, below: 0 }
+  const { height, place } = boxOf(name, settings, screen)
+  const room = Math.round(height * TOWER)
+  const at = ((screen.height - height) * place.y) / 100
+  return at >= room || at >= screen.height - at - height ? { above: room, below: 0 } : { above: 0, below: room }
 }
 
 /** The change that moves a plugin to where it was dropped. */

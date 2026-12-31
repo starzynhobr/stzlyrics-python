@@ -10,8 +10,10 @@ import { Playing } from './Playing'
 import { Visualizer } from './Visualizer'
 
 /** A plugin as it looks on `screen`, drawn at `zoom`. `sample` stands in while nothing plays. */
-export function Plugin({ name, state, settings, screen, clock, actions, zoom = 1, sample = null, sound = spectrum }: {
+export function Plugin({ name, state, settings, screen, clock, actions, zoom = 1, sample = null, sound = spectrum, down = false }: {
   name: PluginName; state: State; settings: Settings; screen: PluginScreen; clock: Clock; actions?: ControlActions; zoom?: number; sample?: Track | null; sound?: Spectrum
+  /** The volume tower opens downwards. */
+  down?: boolean
 }) {
   const { width, height } = boxOf(name, settings, screen)
   const { visualizer, playing, controls, text, shadow, language } = settings
@@ -26,7 +28,7 @@ export function Plugin({ name, state, settings, screen, clock, actions, zoom = 1
   return (
     <div style={{ width: width * zoom, height: height * zoom }}>
       <div style={{ transform: `scale(${scale})`, transformOrigin: '0 0', width: 'fit-content' }}>
-        {name === 'controls' && <Controls {...shared} controls={controls} labels={strings(language).plugins.buttons} volume={state.volume} actions={actions} />}
+        {name === 'controls' && <Controls {...shared} controls={controls} labels={strings(language).plugins.buttons} volume={state.volume} actions={actions} down={down} />}
         {name === 'playing' && track && <Playing {...shared} track={track} cover={state.track ? state.cover : null} playing={playing} />}
       </div>
     </div>
