@@ -1,7 +1,6 @@
 import { getVersion } from '@tauri-apps/api/app'
 import { isTauri } from '@tauri-apps/api/core'
 import { useEffect, useRef, useState } from 'react'
-import logo from '../assets/stz-labs.svg'
 import mark from '../assets/stz-mark.svg'
 import { APP_NAME, type strings } from '../lib/i18n'
 import { LINKS, openLink, siteOf, TOOLS } from '../lib/labs'
@@ -41,10 +40,9 @@ export function LabsMenu({ language, t }: { language: Language; t: ReturnType<ty
         <img src={mark} alt="STZ" draggable={false} className="h-3.5" />Labs
       </button>
       {open && (
-        <div role="dialog" aria-label="STZ Labs" className="labs-card scroll absolute top-11 left-1/2 max-h-[calc(100vh-70px)] w-[420px] max-w-[94vw] -translate-x-1/2 overflow-y-auto bg-night text-bone max-sm:right-[-124px] max-sm:left-auto max-sm:translate-x-0">
+        <div role="dialog" aria-label="STZ Labs" className="labs-card scroll absolute top-11 left-1/2 max-h-[calc(100vh-70px)] w-[420px] max-w-[94vw] -translate-x-1/2 overflow-y-auto border-2 border-paper bg-night text-bone max-sm:right-[-124px] max-sm:left-auto max-sm:translate-x-0">
           <div className="p-5 pb-4">
-            <img src={logo} alt="STZ Labs" draggable={false} className="h-14" />
-            <p className="mt-3 text-sm text-mist">{l.made(`${APP_NAME} ${version}`.trim())}</p>
+            <p className="text-sm text-mist">{l.made(`${APP_NAME} ${version}`.trim())}</p>
             <p>{l.about}</p>
             <button className="mt-4 min-h-12 w-full px-4 text-left text-lg font-semibold text-night hover:brightness-110" style={{ background: '#ff7a1a' }} onClick={() => go(siteOf(language))}>
               <span className="flex items-center justify-between">{l.visit}<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M3 13L13 3M5 3h8v8" /></svg></span>
