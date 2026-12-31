@@ -125,6 +125,8 @@ fn backend_send(message: serde_json::Value, backend: State<Backend>) {
 extern "system" {
     fn SetWindowPos(window: isize, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
     fn GetForegroundWindow() -> isize;
+    fn GetWindowLongPtrW(window: isize, index: i32) -> isize;
+    fn SetWindowLongPtrW(window: isize, index: i32, value: isize) -> isize;
     fn GetWindowThreadProcessId(window: isize, process: *mut u32) -> u32;
     fn SetWindowRgn(window: isize, region: isize, redraw: i32) -> i32;
     fn GetWindowRect(window: isize, rect: *mut [i32; 4]) -> i32;
@@ -136,11 +138,28 @@ extern "system" {
     fn CreateRectRgn(left: i32, top: i32, right: i32, bottom: i32) -> isize;
 }
 
+/// Undecorated windows still carry the style of a title bar. In one with a region Windows may paint it, in
+/// the look of old, so that style has to go. Other changes to the window can bring it back.
+fn drop_frame(window: isize) {
+    const STYLE: i32 = -16;
+    const CAPTION_AND_SYSTEM_MENU: isize = 0x00C0_0000 | 0x0008_0000;
+    const NOSIZE_NOMOVE_NOZORDER_NOACTIVATE_FRAMECHANGED: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
+    // SAFETY: callers pass the handle of a live window, and no pointers are involved.
+    unsafe {
+        let style = GetWindowLongPtrW(window, STYLE);
+        if style & CAPTION_AND_SYSTEM_MENU != 0 {
+            SetWindowLongPtrW(window, STYLE, style & !CAPTION_AND_SYSTEM_MENU);
+            SetWindowPos(window, 0, 0, 0, 0, 0, NOSIZE_NOMOVE_NOZORDER_NOACTIVATE_FRAMECHANGED);
+        }
+    }
+}
+
 /// Leaves only the rows from `top` to `bottom` of the window there; clicks elsewhere reach what is behind.
 /// Changing this, unlike the size, never makes the content jump. Without a range the window is whole.
 #[tauri::command]
 fn clip_window(window: tauri::WebviewWindow, range: Option<(i32, i32)>) {
     if let Ok(handle) = window.hwnd() {
+        drop_frame(handle.0 as isize);
         // SAFETY: the handle belongs to this live window, and Windows takes ownership of the region.
         unsafe {
             let region = range.map_or(0, |(top, bottom)| CreateRectRgn(0, top, i32::from(i16::MAX), bottom));
@@ -179,6 +198,9 @@ fn raise_overlay(window: tauri::WebviewWindow) {
     const TOPMOST: isize = -1;
     const NOSIZE_NOMOVE_NOACTIVATE_NOOWNERZORDER: u32 = 0x0001 | 0x0002 | 0x0010 | 0x0200;
     if let Ok(handle) = window.hwnd() {
+        if window.label() == "controls" {
+            drop_frame(handle.0 as isize);
+        }
         // SAFETY: the handle belongs to this live window and no pointers are passed.
         unsafe { SetWindowPos(handle.0 as isize, TOPMOST, 0, 0, 0, 0, NOSIZE_NOMOVE_NOACTIVATE_NOOWNERZORDER) };
     }
