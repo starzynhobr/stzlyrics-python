@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { inkOn, shiftHue } from '../lib/accent'
 import type { Clock } from '../lib/clock'
 import { boxOfControls, TOWER } from '../lib/plugins'
@@ -49,6 +49,12 @@ export const Speaker = ({ volume, level, className }: { volume: Volume | null; l
     </g>
   </svg>
 )
+
+/** One button of the bar. In a preview it only looks like one, so it can sit inside a real button. */
+const Press = ({ live, main = false, label, pressed, onClick, children }: { live: boolean; main?: boolean; label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) => {
+  const look = `ct-button ${main ? 'ct-main' : ''}`
+  return live ? <button aria-label={label} aria-pressed={pressed} className={look} onClick={onClick}>{children}</button> : <span className={look}>{children}</span>
+}
 
 /** A speaker that raises a tower of bars to drag. */
 function Tower({ volume, labels, actions, down }: { volume: Volume | null; labels: ControlLabels; actions?: ControlActions; down: boolean }) {
@@ -109,9 +115,9 @@ function Tower({ volume, labels, actions, down }: { volume: Volume | null; label
   }
   return (
     <div className={`ct-speaker ${open ? 'ct-open' : ''} ${down ? 'ct-down' : ''}`} onPointerEnter={enter} onPointerLeave={leave}>
-      <button tabIndex={actions ? 0 : -1} aria-label={labels.mute} aria-pressed={muted} onClick={() => actions?.volume({ mute: true })}>
+      <Press live={Boolean(actions)} label={labels.mute} pressed={muted} onClick={() => actions?.volume({ mute: true })}>
         <Speaker volume={held === null ? volume : { level, muted: false }} level={level} />
-      </button>
+      </Press>
       {actions && (
         <div
           className="ct-tower" role="slider" tabIndex={open ? 0 : -1} aria-label={labels.volume} aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}
@@ -169,9 +175,9 @@ export function Controls({ controls, accent, text, shadow, clock, labels, volume
       onWheel={(event) => controls.volume && actions?.volume({ change: event.deltaY < 0 ? 0.02 : -0.02 })}
     >
       {names.map((name) => (
-        <button key={name === 'pause' ? 'play' : name} tabIndex={actions ? 0 : -1} aria-label={labels[name]} className={name === 'play' || name === 'pause' ? 'ct-main' : ''} onClick={() => press(name)}>
+        <Press key={name === 'pause' ? 'play' : name} live={Boolean(actions)} label={labels[name]} main={name === 'play' || name === 'pause'} onClick={() => press(name)}>
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>{ICONS[name]}</svg>
-        </button>
+        </Press>
       ))}
       {controls.volume && controls.tower && <Tower volume={volume} labels={labels} actions={actions} down={down} />}
       <span className={`ct-level ${heard ? 'ct-heard' : ''}`} aria-hidden><i style={{ transform: `scaleX(${volume?.muted ? 0 : (volume?.level ?? 0)})` }} /></span>
