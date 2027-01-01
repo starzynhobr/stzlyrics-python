@@ -129,6 +129,7 @@ extern "system" {
     fn SetWindowLongPtrW(window: isize, index: i32, value: isize) -> isize;
     fn GetWindowThreadProcessId(window: isize, process: *mut u32) -> u32;
     fn SetWindowRgn(window: isize, region: isize, redraw: i32) -> i32;
+    fn GetWindowRgnBox(window: isize, rect: *mut [i32; 4]) -> i32;
     fn GetWindowRect(window: isize, rect: *mut [i32; 4]) -> i32;
     fn GetClassNameW(window: isize, name: *mut u16, size: i32) -> i32;
 }
@@ -154,17 +155,37 @@ fn drop_frame(window: isize) {
     }
 }
 
+/// The rows of the controls window that should be there, or none for all of them.
+static CLIP: Mutex<Option<(i32, i32)>> = Mutex::new(None);
+
+/// Windows forgets the region when the window hides and comes back, and then the empty room above the
+/// buttons would take clicks meant for what is behind.
+fn keep_clip(window: isize) {
+    drop_frame(window);
+    let range = *CLIP.lock().unwrap();
+    let mut rect = [0i32; 4];
+    // SAFETY: callers pass the handle of a live window, and the buffer outlives the call.
+    if range.is_some() && unsafe { GetWindowRgnBox(window, &mut rect) } == 0 {
+        apply_clip(window, range);
+    }
+}
+
+fn apply_clip(window: isize, range: Option<(i32, i32)>) {
+    // SAFETY: callers pass the handle of a live window, and Windows takes ownership of the region.
+    unsafe {
+        let region = range.map_or(0, |(top, bottom)| CreateRectRgn(0, top, i32::from(i16::MAX), bottom));
+        SetWindowRgn(window, region, 1);
+    }
+}
+
 /// Leaves only the rows from `top` to `bottom` of the window there; clicks elsewhere reach what is behind.
 /// Changing this, unlike the size, never makes the content jump. Without a range the window is whole.
 #[tauri::command]
 fn clip_window(window: tauri::WebviewWindow, range: Option<(i32, i32)>) {
     if let Ok(handle) = window.hwnd() {
+        *CLIP.lock().unwrap() = range;
         drop_frame(handle.0 as isize);
-        // SAFETY: the handle belongs to this live window, and Windows takes ownership of the region.
-        unsafe {
-            let region = range.map_or(0, |(top, bottom)| CreateRectRgn(0, top, i32::from(i16::MAX), bottom));
-            SetWindowRgn(handle.0 as isize, region, 1);
-        }
+        apply_clip(handle.0 as isize, range);
     }
 }
 
@@ -198,11 +219,11 @@ fn raise_overlay(window: tauri::WebviewWindow) {
     const TOPMOST: isize = -1;
     const NOSIZE_NOMOVE_NOACTIVATE_NOOWNERZORDER: u32 = 0x0001 | 0x0002 | 0x0010 | 0x0200;
     if let Ok(handle) = window.hwnd() {
-        if window.label() == "controls" {
-            drop_frame(handle.0 as isize);
-        }
         // SAFETY: the handle belongs to this live window and no pointers are passed.
         unsafe { SetWindowPos(handle.0 as isize, TOPMOST, 0, 0, 0, 0, NOSIZE_NOMOVE_NOACTIVATE_NOOWNERZORDER) };
+        if window.label() == "controls" {
+            keep_clip(handle.0 as isize);
+        }
     }
 }
 

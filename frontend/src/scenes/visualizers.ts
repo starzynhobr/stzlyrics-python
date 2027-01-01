@@ -109,11 +109,13 @@ const blocks: Draw = (frame) => {
       for (let n = lit ? 0 : on; n < (lit ? on : rows); n++) g.roundRect(left(i), row(n), thick, cell, corner)
     })
   }
-  g.globalAlpha *= 0.07
+  const { globalAlpha } = g
+  g.globalAlpha = globalAlpha * 0.07
   draw(false)
   g.fillStyle = text
   g.fill()
-  g.globalAlpha /= 0.07
+  // Dividing it back can land just above 1, which a canvas ignores.
+  g.globalAlpha = globalAlpha
   draw(true)
   finish(frame, upward(frame))
   if (!held) return

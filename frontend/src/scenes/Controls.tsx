@@ -76,11 +76,13 @@ function Tower({ volume, labels, actions, down }: { volume: Volume | null; label
     setOpen(true)
   }
   const leave = () => {
-    if (!actions || held !== null) return
+    if (actions && held === null) fold()
+  }
+  const fold = () => {
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
       setOpen(false)
-      timer.current = window.setTimeout(() => actions.open(false), FOLD_MS)
+      timer.current = window.setTimeout(() => actions?.open(false), FOLD_MS)
     }, CLOSE_MS)
   }
   const drag = (event: PointerEvent, last = false) => {
@@ -99,13 +101,12 @@ function Tower({ volume, labels, actions, down }: { volume: Volume | null; label
     if (held === null) return
     drag(event, true)
     // Until the answer to the last change is in.
-    setTimeout(() => setHeld(null), 200)
-    if (!event.currentTarget.parentElement!.matches(':hover')) {
-      timer.current = window.setTimeout(() => {
-        setOpen(false)
-        timer.current = window.setTimeout(() => actions?.open(false), FOLD_MS)
-      }, CLOSE_MS)
-    }
+    const speaker = event.currentTarget.parentElement!
+    setTimeout(() => {
+      setHeld(null)
+      // Also when the pointer left during the wait.
+      if (!speaker.matches(':hover')) fold()
+    }, 200)
   }
   const press = (event: KeyboardEvent) => {
     const change = { ArrowUp: 0.04, ArrowRight: 0.04, ArrowDown: -0.04, ArrowLeft: -0.04 }[event.key]
